@@ -65,3 +65,19 @@ body { background:var(--bg); color:var(--fg); font-family:system-ui,-apple-syste
     animation:none !important; transition:none !important;
   }
 }
+
+html { -webkit-text-size-adjust:100%; }
+body { overflow-x:clip; }
+
+@media (max-width:767px) {
+  input, select, textarea { font-size:16px; }
+  main table { display:block; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  main table > * { white-space:nowrap; }
+  main pre, main code { overflow-x:auto; }
+  main .grid-cols-4 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  main .grid-cols-3 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+@media (display-mode:standalone) {
+  body { overscroll-behavior-y:none; }
+}

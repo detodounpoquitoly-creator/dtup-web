@@ -1,51 +1,77 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { HardDrive, PackageCheck, Package, Boxes, ShoppingCart, Receipt, Truck, ClipboardList, Tag, Building2, Store, LogOut, UserCog, Sparkles, Palette, AlertCircle, Gift, type LucideIcon } from "lucide-react";
 import { usuarioActual } from "@/lib/supabase/server";
 import { SECCIONES } from "@/lib/secciones";
 import { puede } from "@/lib/permisos";
 import { waInvitar } from "@/lib/whatsapp";
-import ThemeToggle from "@/components/theme-toggle";
 import LowStockAlert from "@/components/panel/LowStockAlert";
+import PanelShell, { type PanelNavItem } from "@/components/panel/PanelShell";
 
-const ICONOS: Record<string, LucideIcon> = {
-  stock: Boxes, ventas: ShoppingCart, pedidos: PackageCheck, productos: Package, ofertas: Tag,
-  ingreso: Truck, compras: Receipt, proveedores: Building2, propuestas: ClipboardList, drive: HardDrive,
+const CORTOS: Record<string, string> = {
+  "/panel/productos": "Productos",
+  "/panel/ventas": "Ventas",
+  "/panel/drive": "Drive",
+  "/panel/compras": "Comprob.",
+  "/panel/proveedores": "Proveed.",
+  "/panel/propuestas": "Propuestas",
+  "/panel/asistente": "Asistente",
+  "/panel/crecimiento": "Clientes",
+  "/panel/usuarios": "Usuarios",
+  "/panel/apariencia": "Apariencia",
 };
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const { user, rol, nombre, permisos } = await usuarioActual();
   if (!user) redirect("/login");
   if (rol === "cliente") redirect("/");
-  const items = [
-    // "Productos y stock" se muestra con el permiso productos o stock; las secciones con menu: false no tienen entrada propia.
-    ...SECCIONES.filter((s) => !("menu" in s) && (puede(rol, permisos, s.k) || (s.k === "productos" && puede(rol, permisos, "stock"))))
-      .map((s) => ({ href: s.href, label: s.label, icon: ICONOS[s.k] })),
-    { href: "/panel/asistente", label: "Asistente", icon: Sparkles },
-    ...(rol === "administrador" ? [{ href: "/panel/crecimiento", label: "Recomendaciones", icon: Gift }] : []),
-    ...(rol === "administrador" ? [{ href: "/panel/usuarios", label: "Usuarios y permisos", icon: UserCog }] : []),
-    ...(rol === "administrador" ? [{ href: "/panel/apariencia", label: "Apariencia", icon: Palette }] : []),
+
+  const items: PanelNavItem[] = [
+    ...SECCIONES.filter(
+      (s) =>
+        !("menu" in s) &&
+        (puede(rol, permisos, s.k) || (s.k === "productos" && puede(rol, permisos, "stock")))
+    ).map((s) => ({
+      href: s.href,
+      label: s.label,
+      short: CORTOS[s.href] ?? s.label,
+      icon: s.k,
+    })),
+    { href: "/panel/asistente", label: "Asistente", short: "Asistente", icon: "asistente" },
+    ...(rol === "administrador"
+      ? [
+          {
+            href: "/panel/crecimiento",
+            label: "Recomendaciones",
+            short: "Clientes",
+            icon: "crecimiento",
+          },
+        ]
+      : []),
+    ...(rol === "administrador"
+      ? [
+          {
+            href: "/panel/usuarios",
+            label: "Usuarios y permisos",
+            short: "Usuarios",
+            icon: "usuarios",
+          },
+        ]
+      : []),
+    ...(rol === "administrador"
+      ? [
+          {
+            href: "/panel/apariencia",
+            label: "Apariencia",
+            short: "Apariencia",
+            icon: "apariencia",
+          },
+        ]
+      : []),
   ];
+
   return (
-    <div className="flex min-h-screen">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-panel p-3">
-        <div className="px-3 py-3"><p className="font-bold">De Todo Un <span className="text-accent">Poquito</span></p><p className="text-xs text-muted">{nombre} · {rol}</p></div>
-        <nav className="mt-2 flex-1 space-y-1">
-          {items.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold hover:bg-hover"><Icon size={18} />{label}</Link>
-          ))}
-        </nav>
-        <a href={waInvitar()} target="_blank" rel="noopener noreferrer" className="mb-2 rounded-lg border border-line px-3 py-2.5 text-sm font-semibold hover:bg-hover">Invitar por WhatsApp</a>
-        <div className="flex items-center gap-2 border-t border-line pt-3">
-          <Link href="/" className="flex flex-1 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-hover"><Store size={16} />Tienda</Link>
-          <ThemeToggle />
-          <form action="/auth/salir" method="post"><button aria-label="Salir" className="grid size-9 place-items-center rounded-lg border border-line hover:bg-hover"><LogOut size={16} /></button></form>
-        </div>
-      </aside>
-      <main className="flex-1 p-6">
-        {rol === "administrador" && <LowStockAlert />}
-        {children}
-      </main>
-    </div>
+    <PanelShell items={items} nombre={nombre ?? ""} rol={rol ?? ""} waUrl={waInvitar()}>
+      {rol === "administrador" && <LowStockAlert />}
+      {children}
+    </PanelShell>
   );
 }

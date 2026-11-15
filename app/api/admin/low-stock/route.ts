@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
-import { supabaseServer } from "@/lib/supabase/server";
+import { usuarioActual } from "@/lib/supabase/server";
 
 export async function GET() {
-  const sb = await supabaseServer();
+  const { user, rol, sb } = await usuarioActual();
+  if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+  if (rol !== "administrador") return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+
   const { data, error } = await sb.rpc("get_low_stock_products");
 
   if (error) {

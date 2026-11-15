@@ -11,3 +11,9 @@ export async function guardia(...ks: Seccion[]) {
   if (!user) redirect("/login");
   if (!ks.some((k) => puede(rol, permisos, k))) redirect("/panel");
 }
+
+export async function guardiaAdmin() {
+  const { user, rol } = await usuarioActual();
+  if (!user) redirect("/login");
+  if (rol !== "administrador") redirect("/panel");
+}

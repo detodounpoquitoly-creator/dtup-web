@@ -101,8 +101,9 @@ export async function POST(request: NextRequest) {
 // GET: lista de comprobantes con filtros opcionales
 export async function GET(request: NextRequest) {
   try {
-    const { user } = await usuarioActual();
+    const { user, rol } = await usuarioActual();
     if (!user) return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
+    if (rol !== 'administrador') return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
 
     const sp = request.nextUrl.searchParams;
     const idProv = sp.get('id_proveedor');
