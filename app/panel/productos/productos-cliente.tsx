@@ -78,9 +78,12 @@ const FILTROS: { k: Filtro; t: string; f: (i: Form) => boolean }[] = [
 // Categorías exactas tal como están cargadas en productos.categoria.
 const CATEGORIAS = ["ALIMENTOS", "ARTÍCULOS", "QUÍMICOS"] as const;
 // Rótulo de una presentación: químicos muestran volumen (250 cm³, 500 cm³, 1 L, 5 L); el resto, xN.
-const ROTULO_QUIMICO: Record<number, string> = { 250: "250 cm³", 500: "500 cm³", 1: "1 L", 5: "5 L" };
+const ROTULO_QUIMICO: Record<number, string> = { 0.25: "250 cm³", 0.5: "500 cm³", 1: "1 L", 5: "5 L" };
 const etiquetaPresentacion = (categoria: string | null | undefined, n: number) =>
   String(categoria ?? "").trim().toUpperCase() === "QUÍMICOS" ? (ROTULO_QUIMICO[n] ?? `x${n}`) : `x${n}`;
+// Nombre del hijo: químicos "— 500 cm³"; el resto "— xN tipo".
+const nombreHijo = (nombre: string, categoria: string | null | undefined, n: number, tipo: string | null | undefined) =>
+  `${nombre.trim()} — ${String(categoria ?? "").trim().toUpperCase() === "QUÍMICOS" ? etiquetaPresentacion(categoria, n) : `x${n}${tipo ? " " + tipo : ""}`}`;
 
 const input = "w-full rounded-md border border-line bg-panel px-3 py-2 text-sm outline-none focus:border-accent";
 const btn = "rounded-md border border-line px-3 py-2 text-sm hover:bg-hover";
@@ -137,7 +140,7 @@ export default function ProductosCliente({ filtroInicial = "todos" }: { filtroIn
     try {
       const res = await fetch("/api/stock/nuevo", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fraccion: { nombre: `${p.nombre.trim()} — x${n}${p.tipo_fraccion ? " " + p.tipo_fraccion : ""}`, cantidad: n, costo: pr.costo, precioPublico: pr.precio, precioReventa: pr.reventa }, id_producto_padre: p.id_producto }),
+        body: JSON.stringify({ fraccion: { nombre: nombreHijo(p.nombre, p.categoria, n, p.tipo_fraccion), cantidad: n, costo: pr.costo, precioPublico: pr.precio, precioReventa: pr.reventa }, id_producto_padre: p.id_producto }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `HTTP ${res.status}`);
       setMsg(`Creada x${n} de ${p.nombre} (con la foto del padre).`);
@@ -496,7 +499,7 @@ export default function ProductosCliente({ filtroInicial = "todos" }: { filtroIn
         const pr = presentacionFraccion(margenes, { costoBolsa: f.costo_unitario, contenidoBolsa: f.cantidad_fraccion, n, categoria: f.categoria, tipo: f.tipo_fraccion || null, impuestos: f });
         const res = await fetch("/api/stock/nuevo", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ fraccion: { nombre: `${f.nombre.trim()} — x${n} ${f.tipo_fraccion}`, cantidad: n, costo: pr.costo, precioPublico: pr.precio, precioReventa: pr.reventa }, id_producto_padre: id }),
+          body: JSON.stringify({ fraccion: { nombre: nombreHijo(f.nombre, f.categoria, n, f.tipo_fraccion), cantidad: n, costo: pr.costo, precioPublico: pr.precio, precioReventa: pr.reventa }, id_producto_padre: id }),
         });
         if (!res.ok) hijas.push(`x${n}: ${(await res.json().catch(() => ({}))).error ?? res.status}`);
       }
@@ -1054,7 +1057,7 @@ Solo se puede si no tiene stock, compras, ventas ni otros registros; si los tien
               <div className="space-y-1 rounded-md border border-line p-3 text-sm">
                 <div className="flex justify-between"><span>Cant. (cantidad base)</span><b className="font-mono">{cant}</b></div>
                 <div className="flex justify-between"><span>Presentación a crear</span><b className="font-mono">{etiquetaPresentacion(p.categoria, n)}</b></div>
-                <div className="flex justify-between"><span>Nombre del hijo</span><b className="truncate pl-3">{`${p.nombre.trim()} — x${n}${p.tipo_fraccion ? " " + p.tipo_fraccion : ""}`}</b></div>
+                <div className="flex justify-between"><span>Nombre del hijo</span><b className="truncate pl-3">{nombreHijo(p.nombre, p.categoria, n, p.tipo_fraccion)}</b></div>
                 {can("productos.costos") && (
                   <div className="flex justify-between"><span>Costo del hijo</span><b className="font-mono">{pr.costo > 0 ? "$" + pr.costo.toLocaleString("es-AR") : "—"}</b></div>
                 )}
@@ -1139,7 +1142,7 @@ Solo se puede si no tiene stock, compras, ventas ni otros registros; si los tien
                           <input type="checkbox" className="accent-accent" disabled={!!existe || !can("productos.datos")}
                             checked={!!existe || presSel.includes(n)}
                             onChange={(e) => setPresSel((s) => (e.target.checked ? [...s, n] : s.filter((x) => x !== n)))} />
-                          <span className="truncate font-medium">{existe ? `✓ ${existe.nombre}` : `${form.nombre.trim() || "Producto"} — x${n} ${form.tipo_fraccion}`}</span>
+                          <span className="truncate font-medium">{existe ? `✓ ${existe.nombre}` : nombreHijo(form.nombre || "Producto", form.categoria, n, form.tipo_fraccion)}</span>
                           <span className="font-mono text-muted">
                             {existe ? "guardada" : `${can("productos.costos") ? `costo ${pr.costo > 0 ? "$" + pr.costo.toLocaleString("es-AR") : "—"}` : ""}${can("productos.precios") ? ` · ${pr.precio > 0 ? "$" + pr.precio.toLocaleString("es-AR") : "sin precio"}` : ""}`}
                           </span>
