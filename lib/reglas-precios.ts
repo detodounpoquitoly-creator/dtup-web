@@ -24,6 +24,10 @@ export function margenSugerido(margenes: MargenCategoria[], p: { categoria: stri
   const rows = margenes.filter((m) => norm(m.categoria).replace(/s$/, "") === cat);
   const pres = p.es_fraccion
     ? (p.cantidad_fraccion ? rows.find((m) => norm(m.presentacion) === `x${Number(p.cantidad_fraccion)}`) : undefined)
+      // Químicos: la cantidad está en litros (0,25 / 0,5 / 1 / 5) y las filas se llaman "250 cc", "500 cc", "1 litro", "5 litros".
+      ?? (cat === "quimico" && p.cantidad_fraccion
+        ? rows.find((m) => norm(m.presentacion) === (Number(p.cantidad_fraccion) < 1 ? `${Math.round(Number(p.cantidad_fraccion) * 1000)} cc` : Number(p.cantidad_fraccion) === 1 ? "1 litro" : `${Number(p.cantidad_fraccion)} litros`))
+        : undefined)
       ?? rows.find((m) => norm(m.presentacion) === norm(p.tipo_fraccion))
     : rows.find((m) => m.presentacion === "No");
   return pres ? Number(pres.margen) : null;
@@ -95,9 +99,9 @@ export function presentacionFraccion(margenes: MargenCategoria[], p: {
   return { n: p.n, costo, precio, reventa: precio > 0 ? precioReventa(precio, pctReventa(p.categoria)) : 0 };
 }
 
-// Presentaciones (fraccionados) por categoría. Químicos: en unidades base (cc/g). Artículos y Alimentos: 1, 3 y 5.
+// Presentaciones (fraccionados) por categoría. Químicos: en litros (0,25 y 0,5 = 250 y 500 cc). Artículos y Alimentos: 1, 3 y 5.
 const OPCIONES_PRESENTACION: Record<string, number[]> = {
-  "QUÍMICOS": [250, 500, 1, 5],
+  "QUÍMICOS": [0.25, 0.5, 1, 5],
   "ARTÍCULOS": [1, 3, 5],
   "ALIMENTOS": [1, 3, 5],
 };
