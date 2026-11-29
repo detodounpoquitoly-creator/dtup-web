@@ -4,6 +4,7 @@
 // Si no hay vínculo exacto, se sugieren productos parecidos y la persona confirma o elige otro en la fila.
 import { useState, useEffect } from "react";
 import type { FilaLista, ResultadoLista } from "@/lib/scripts/importar-lista";
+import { lineasATabla, pareceLineas } from "@/lib/lista-lineas";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { traerTodo } from "@/lib/supabase/todo";
 import { ALICUOTAS_IVA } from "@/lib/reglas-precios";
@@ -12,7 +13,7 @@ import { Aviso, Modal, btn, btnPrimary, etiqueta, hoy, inputCls, money } from ".
 const TANDA = 100; // filas por pedido al aplicar
 type Campo = "desc_pct" | "iva_pct" | "piibb_pct" | "piva_pct";
 const CAMPOS: [Campo, string][] = [["desc_pct", "Descuento %"], ["iva_pct", "IVA %"], ["piibb_pct", "PIIBB %"], ["piva_pct", "PIVA %"]];
-const SEPARADORES: [string, string][] = [["auto", "Detectar"], [";", "Punto y coma"], [",", "Coma"], ["\t", "Tabulación"], ["|", "Barra |"], ["espacios", "2 o más espacios"]];
+const SEPARADORES: [string, string][] = [["auto", "Detectar"], [";", "Punto y coma"], [",", "Coma"], ["\t", "Tabulación"], ["|", "Barra |"], ["espacios", "2 o más espacios"], ["lineas", "Sin columnas (una línea por producto)"]];
 const ESTADOS: Record<string, string> = {
   aplicar: "Se actualiza", aplicado: "Actualizado", sin_cambio: "Sin cambio", baja: "Bajó (a confirmar)", sin_vincular: "Sin vincular",
   sugerida: "Confirmar vínculo", sospechosa: "Revisar (+50%)", sin_margen: "Sin margen", invalida: "Inválida", error: "Error",
@@ -32,6 +33,7 @@ function contar(filas: FilaLista[], v: Vista) {
 }
 
 function detectar(texto: string) {
+  if (pareceLineas(texto)) return "lineas";
   const l = texto.split(/\r?\n/).slice(0, 10).join("\n");
   const n = (s: string) => (l.match(new RegExp(s === "|" ? "\\|" : s, "g")) || []).length;
   return ([";", "\t", "|"].find((s) => n(s) >= 2) ?? (/\S {2,}\S/.test(l) ? "espacios" : ","));
@@ -215,11 +217,12 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
   function pedido(extra: Record<string, unknown>) {
     const s = sep === "auto" ? detectar(texto) : sep;
     // "2 o más espacios": se pasa a tabulaciones para el lector CSV.
-    const contenido = s === "espacios" ? texto.split(/\r?\n/).map((l) => l.trim().replace(/\s{2,}/g, "\t")).join("\n") : texto;
+    const porLineas = s === "lineas";
+    const contenido = porLineas ? lineasATabla(texto) : s === "espacios" ? texto.split(/\r?\n/).map((l) => l.trim().replace(/\s{2,}/g, "\t")).join("\n") : texto;
     const mapeo = {
-      tipo_origen: "CSV", separador_csv: s === "espacios" ? "\t" : s, fila_inicio: cab ? 2 : 1,
-      columna_descripcion: col.descripcion, columna_precio: col.precio,
-      columna_codigo: col.codigo || null, columna_descuento: col.descuento || null,
+      tipo_origen: "CSV", separador_csv: s === "espacios" || porLineas ? "\t" : s, fila_inicio: cab && !porLineas ? 2 : 1,
+      columna_descripcion: porLineas ? "1" : col.descripcion, columna_precio: porLineas ? "2" : col.precio,
+      columna_codigo: porLineas ? "3" : col.codigo || null, columna_descuento: porLineas ? null : col.descuento || null,
     };
     return fetch("/api/admin/listas/importar", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -372,6 +375,9 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
           <label className="flex items-center gap-2 text-sm pb-2"><input type="checkbox" className="accent-accent" checked={cab} onChange={(e) => { setCab(e.target.checked); invalidar(); }} />La primera fila es cabecera</label>
         </div>
         <div>
+          {texto.trim() && (sep === "auto" ? detectar(texto) : sep) === "lineas" && (
+            <p className="mb-2 text-sm font-semibold text-accent">Lista sin columnas: de cada línea se toma el código, la descripción y el precio del final. Las columnas de abajo no se usan; las líneas sin precio se omiten.</p>
+          )}
           <p className="text-xs text-muted mb-1">Columnas: número (1 = primera), letra (A) o el nombre de la cabecera.</p>
           <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
             {campoCol("descripcion", "Descripción")}{campoCol("precio", "Precio")}{campoCol("codigo", "Código (opcional)")}{campoCol("descuento", "Descuento % (opcional)")}
