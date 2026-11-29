@@ -4,6 +4,8 @@
 // Si no hay vínculo exacto, se sugieren productos parecidos y la persona confirma o elige otro en la fila.
 import { useState, useEffect } from "react";
 import type { FilaLista, ResultadoLista } from "@/lib/scripts/importar-lista";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { traerTodo } from "@/lib/supabase/todo";
 import { ALICUOTAS_IVA } from "@/lib/reglas-precios";
 import { Aviso, Modal, btn, btnPrimary, etiqueta, hoy, inputCls, money } from "./ui";
 
@@ -113,6 +115,9 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
   const [busy, setBusy] = useState(false);
   const [vinculos, setVinculos] = useState<Record<number, number>>({}); // nº de fila → id_producto elegido a mano
   const [vista, setVista] = useState<Vista>("todas");
+  const [aviso, setAviso] = useState("");
+  const [cambiando, setCambiando] = useState<number | null>(null); // fila ya vinculada que se está corrigiendo
+  const [catalogo, setCatalogo] = useState<{ id_producto: number; nombre: string }[]>([]); // se conserva entre recálculos
   // Ly: los OCR de las listas ya están en Drive (Proveedores/<prov>/Listas/*.pdfOcr.csv).
   const [archivosDrive, setArchivosDrive] = useState<{ id: string; nombre: string; modificado: string | null; contenido: string | null }[]>([]);
   const [avisoDrive, setAvisoDrive] = useState("");
@@ -132,15 +137,28 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
     setTexto(await f.text()); setRes(null); setVinculos({});
   }
 
-  // Elegir (o quitar) un producto en una fila vuelve a simular, para que la fila pase a "Se actualiza" o vuelva a pendiente.
-  function elegir(fila: number, valor: string) {
+  // Cambiar separador, columnas o IVA obliga a simular de nuevo (las elecciones por número de fila ya no valen).
+  const invalidar = () => { setRes(null); setVinculos({}); setCambiando(null); };
+
+  // Elegir (o quitar) un producto guarda el vínculo en el momento y recalcula solo esa fila.
+  async function elegir(f: FilaLista, id: number | null) {
+    setBusy(true); setError(null); setCambiando(null);
+    try {
+      const r = await fetch("/api/admin/listas/vincular", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_proveedor: proveedor.id_proveedor, descripcion: f.descripcion, codigo: f.codigo, id_producto: id }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setError(j.error || `No se pudo guardar el vínculo (error ${r.status})`); return; }
+      setAviso(j.aviso ?? "");
+    } catch (e) { setError(String(e)); return; } finally { setBusy(false); }
     const nuevo = { ...vinculos };
-    if (valor) nuevo[fila] = Number(valor); else delete nuevo[fila];
+    if (id) nuevo[f.fila] = id; else delete nuevo[f.fila];
     setVinculos(nuevo);
-    enviar(false, nuevo);
+    await enviar(false, nuevo, false, f.fila);
   }
 
-  async function enviar(aplicar: boolean, vin: Record<number, number> = vinculos, registrar = false) {
+  async function enviar(aplicar: boolean, vin: Record<number, number> = vinculos, registrar = false, soloFila?: number) {
     setBusy(true); setError(null);
     const s = sep === "auto" ? detectar(texto) : sep;
     // "2 o más espacios": se pasa a tabulaciones para el lector CSV.
@@ -153,18 +171,30 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
     try {
       const r = await fetch("/api/admin/listas/importar", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id_proveedor: proveedor.id_proveedor, contenido, nombre_lista: nombre, fecha_lista: fecha, mapeo, aplicar, registrar, vinculos_confirmados: vin, lista_con_iva: conIva, lista_iva_pct: conIva ? Number(ivaLista) : undefined }),
+        body: JSON.stringify({ id_proveedor: proveedor.id_proveedor, contenido, nombre_lista: nombre, fecha_lista: fecha, mapeo, aplicar, registrar, vinculos_confirmados: vin, solo_filas: soloFila ? [soloFila] : undefined, lista_con_iva: conIva, lista_iva_pct: conIva ? Number(ivaLista) : undefined }),
       });
       const j = await r.json();
       if (!r.ok) setError(j.errores?.join(" · ") || j.error || `Error ${r.status}`);
-      else { setRes(j); if (aplicar) onListo(); }
+      else {
+        const nuevo = j as ResultadoLista;
+        if (nuevo.catalogo) setCatalogo(nuevo.catalogo);
+        if (!soloFila) setRes(nuevo);
+        else setRes((previo) => {
+          if (!previo) return nuevo;
+          const filas = previo.filas.map((x) => nuevo.filas.find((y) => y.fila === x.fila) ?? x);
+          const resumen: ResultadoLista["resumen"] = {};
+          for (const x of filas) resumen[x.estado] = (resumen[x.estado] ?? 0) + 1;
+          return { ...previo, filas, resumen };
+        });
+        if (aplicar) onListo();
+      }
     } catch (e) { setError(String(e)); } finally { setBusy(false); }
   }
 
   const aAplicar = res?.filas.filter((f) => f.estado === "aplicar").length ?? 0;
   const campoCol = (k: keyof typeof col, label: string) => (
     <label><span className={etiqueta}>{label}</span>
-      <input className={inputCls} value={col[k]} onChange={(e) => { setCol({ ...col, [k]: e.target.value }); setRes(null); }} placeholder="—" />
+      <input className={inputCls} value={col[k]} onChange={(e) => { setCol({ ...col, [k]: e.target.value }); invalidar(); }} placeholder="—" />
     </label>
   );
 
@@ -224,9 +254,9 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
           placeholder={"Cat Chow Adulto Carne 15kg;45000\nDog Chow Cachorro 21kg;52300,50"} />
         <div className="flex flex-wrap items-end gap-3">
           <label><span className={etiqueta}>Separador</span>
-            <select className={inputCls} value={sep} onChange={(e) => { setSep(e.target.value); setRes(null); }}>{SEPARADORES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+            <select className={inputCls} value={sep} onChange={(e) => { setSep(e.target.value); invalidar(); }}>{SEPARADORES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
           </label>
-          <label className="flex items-center gap-2 text-sm pb-2"><input type="checkbox" className="accent-accent" checked={cab} onChange={(e) => { setCab(e.target.checked); setRes(null); }} />La primera fila es cabecera</label>
+          <label className="flex items-center gap-2 text-sm pb-2"><input type="checkbox" className="accent-accent" checked={cab} onChange={(e) => { setCab(e.target.checked); invalidar(); }} />La primera fila es cabecera</label>
         </div>
         <div>
           <p className="text-xs text-muted mb-1">Columnas: número (1 = primera), letra (A) o el nombre de la cabecera.</p>
@@ -235,6 +265,7 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
           </div>
         </div>
         {error && <Aviso>{error}</Aviso>}
+        {aviso && <Aviso>{aviso}</Aviso>}
 
         {res && (
           <>
@@ -257,23 +288,35 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
                       <td className="px-2 py-1 text-muted">{f.fila}</td>
                       <td className="px-2 py-1">{f.descripcion}</td>
                       <td className="px-2 py-1 min-w-48">
-                        {f.estado === "sugerida" || f.estado === "sin_vincular" ? (
+                        {f.estado === "sugerida" || f.estado === "sin_vincular" || cambiando === f.fila ? (
                           <div className="flex items-center gap-1">
                           {f.estado === "sugerida" && f.sugerencias?.[0] && (
-                            <button disabled={busy} onClick={() => elegir(f.fila, String(f.sugerencias![0].id_producto))} className={btn + " text-xs py-1 whitespace-nowrap"}>
+                            <button disabled={busy} onClick={() => elegir(f, f.sugerencias![0].id_producto)} className={btn + " text-xs py-1 whitespace-nowrap"}>
                               Confirmar
                             </button>
                           )}
                           <BuscarProducto
                             sugeridas={f.sugerencias ?? []}
-                            catalogo={res.catalogo ?? []}
-                            valorActual={vinculos[f.fila]}
+                            catalogo={catalogo}
+                            valorActual={vinculos[f.fila] ?? f.id_producto ?? undefined}
                             disabled={busy}
-                            onElegir={(id) => elegir(f.fila, id ? String(id) : "")}
+                            onElegir={(id) => elegir(f, id)}
                           />
                           </div>
                         ) : (
-                          <>{f.producto ?? "—"}{f.vinculo === "codigo_comprobante" ? " (por código)" : ""}{f.vinculo === "manual" ? " (a mano)" : ""}</>
+                          <>
+                            {f.producto ?? "—"}{f.vinculo === "codigo_comprobante" ? " (por código)" : ""}{f.vinculo === "manual" ? " (a mano)" : ""}{f.vinculo === "guardado" ? " (guardado)" : ""}
+                            {f.descripcion && res.estado === "simulado" && (
+                              <button disabled={busy} className="ml-2 text-accent underline disabled:opacity-40"
+                                onClick={async () => {
+                                  setCambiando(f.fila);
+                                  if (!catalogo.length) {
+                                    const r = await traerTodo<{ id_producto: number; nombre: string }>((a, b) => supabaseBrowser().from("productos").select("id_producto,nombre").eq("estado", "ACTIVO").order("id_producto").range(a, b));
+                                    setCatalogo(r.data ?? []);
+                                  }
+                                }}>Cambiar</button>
+                            )}
+                          </>
                         )}
                       </td>
                       <td className="px-2 py-1 whitespace-nowrap">{f.costo_nuevo != null ? `${money(f.costo_anterior ?? 0)} → ${money(f.costo_nuevo)}` : "—"}</td>
@@ -285,7 +328,7 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
               </table>
             </div>
             {res.filas.some((f) => f.estado === "sugerida" || f.estado === "sin_vincular") && (
-              <p className="text-xs text-muted">Sugeridas: son parecidas, no iguales. Confirmá la sugerencia o elegí otro producto. Al aplicar, cada vínculo confirmado queda guardado como alias y la próxima lista lo toma sola.</p>
+              <p className="text-xs text-muted">Sugeridas: son parecidas, no iguales. Confirmá la sugerencia o elegí otro producto. Cada vínculo queda guardado al elegirlo y la próxima lista lo toma sola.</p>
             )}
           </>
         )}

@@ -53,16 +53,18 @@ const CSV = [
 const MAPEO = { tipo_origen: "CSV", columna_codigo: "Código", columna_descripcion: "descripcion", columna_precio: "PRECIO", columna_descuento: "Dto", separador_csv: ";", fila_inicio: 1 };
 const entrada = { id_proveedor: 7, contenido: CSV, nombre_lista: "Lista octubre", fecha_lista: "2026-10-20", mapeo: MAPEO, usuario: "Prueba" };
 
-type Esc = { es_admin?: boolean; precios?: typeof PRECIOS; productos?: typeof PRODUCTOS; mapeoTabla?: Record<string, unknown> };
+type Esc = { conCatalogo?: boolean; vinculos?: { tipo: string; clave: string; id_producto: number }[]; sinTabla?: boolean; es_admin?: boolean; precios?: typeof PRECIOS; productos?: typeof PRODUCTOS; mapeoTabla?: Record<string, unknown> };
 const responder = (e: Esc = {}): Responder => (l) => {
   if (l.tipo === "rpc") return { data: l.nombre === "es_admin" ? e.es_admin ?? true : null, error: null };
   const ids = (l.filtros.find((f) => f[0] === "in")?.[2] ?? []) as number[];
   switch (`${l.nombre}:${l.op}`) {
+    case "vinculo_lista_proveedor:select": return e.sinTabla ? { data: null, error: { code: "PGRST205", message: "no está en el schema cache" } } : { data: e.vinculos ?? [], error: null };
     case "proveedores:select": return { data: { id_proveedor: 7 }, error: null };
     case "configuraciones_mapeo:select": return { data: e.mapeoTabla ?? null, error: null };
     case "alias_producto_proveedor:select": return { data: ALIAS, error: null };
     case "items_compra:select": return { data: CODIGOS, error: null };
-    case "productos:select": return { data: (e.productos ?? PRODUCTOS).filter((p) => ids.includes(p.id_producto)), error: null };
+    // Sin filtro "in" es la lectura del catálogo para elegir a mano.
+    case "productos:select": return { data: (e.productos ?? PRODUCTOS).filter((p) => (e.conCatalogo && !l.filtros.some((f) => f[0] === "in")) || ids.includes(p.id_producto)), error: null };
     case "precios:select": return { data: (e.precios ?? PRECIOS).filter((p) => ids.includes(p.id_producto)), error: null };
     case "margenes_categoria:select": return { data: MARGENES, error: null };
   }
@@ -220,6 +222,41 @@ await caso("mapeo desde configuraciones_mapeo: debe ser del mismo proveedor y ac
   const r2 = await importarLista(sb2, { ...entrada, mapeo: undefined, id_mapeo: 1 });
   validarContraEsquema(log);
   assert.equal(r2.estado, "simulado");
+});
+
+await caso("vínculo guardado: manda sobre el alias y se reconoce aunque cambien signos o la descripción (por código)", async () => {
+  const vinculos = [
+    { tipo: "descripcion", clave: "cat chow gato 15 kg", id_producto: 14 },
+    { tipo: "codigo", clave: "s-1", id_producto: 14 },
+  ];
+  const csv = ["Código;Descripción;Precio;Dto", ";CAT CHOW  Gato 15Kg.;1100;0"].join("\n");
+  const { sb, log } = clienteFalso(responder({ vinculos, conCatalogo: true }));
+  const r = await importarLista(sb, { ...entrada, contenido: csv });
+  validarContraEsquema(log);
+  assert.deepEqual([fila(r, 2).id_producto, fila(r, 2).vinculo], [14, "guardado"]);
+  const { sb: sb2 } = clienteFalso(responder({ vinculos, conCatalogo: true }));
+  const r2 = await importarLista(sb2, { ...entrada, contenido: "Código;Descripción;Precio;Dto\nS-1;Otro nombre;300;0" });
+  assert.deepEqual([fila(r2, 2).id_producto, fila(r2, 2).vinculo], [14, "guardado"]);
+});
+
+await caso("al aplicar, un vínculo a mano se guarda aunque la fila no cambie el precio, y corrige a uno automático", async () => {
+  const csv = "Código;Descripción;Precio;Dto\nZ-9;Cat Chow Gato 15kg;500;0"; // elegido a mano el 14 (costo 500: sin cambio)
+  const { sb, log } = clienteFalso(responder({ conCatalogo: true }));
+  const r = await importarLista(sb, { ...entrada, contenido: csv, vinculos_confirmados: { 2: 14 } }, { aplicar: true });
+  validarContraEsquema(log);
+  assert.deepEqual([fila(r, 2).id_producto, fila(r, 2).vinculo, fila(r, 2).estado], [14, "manual", "sin_cambio"]);
+  const v = log.find((l) => l.nombre === "vinculo_lista_proveedor" && l.op === "upsert")!.datos as Record<string, unknown>[];
+  assert.deepEqual(v.map((x) => [x.tipo, x.clave, x.id_producto]), [["descripcion", "cat chow gato 15 kg", 14], ["codigo", "z-9", 14]]);
+});
+
+await caso("recalcular una sola fila; un código repetido en la lista no vincula; sin la tabla sigue funcionando", async () => {
+  const { sb } = clienteFalso(responder({ sinTabla: true, conCatalogo: true }));
+  const r = await importarLista(sb, { ...entrada, solo_filas: [4], vinculos_confirmados: { 4: 14 } });
+  assert.deepEqual(r.filas.map((f) => [f.fila, f.id_producto]), [[4, 14]]);
+  const csv = "Código;Descripción;Precio;Dto\nMARCA;Uno;10;0\nMARCA;Dos;10;0";
+  const { sb: sb2 } = clienteFalso(responder({ conCatalogo: true, vinculos: [{ tipo: "codigo", clave: "marca", id_producto: 14 }] }));
+  const r2 = await importarLista(sb2, { ...entrada, contenido: csv });
+  assert.ok(r2.filas.every((f) => f.vinculo === null));
 });
 
 await caso("sin sesión de administrador: no lee ni escribe tablas", async () => {
