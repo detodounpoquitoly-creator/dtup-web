@@ -5,9 +5,10 @@ import { descargarArchivo, listarHijos } from "@/lib/google-drive";
 // IDs de carpetas de Drive (no son secretos). Mismo criterio que /panel/proveedores-vista.
 const CARPETA_PROVEEDORES = "1nWyhew24-ncPnjTNdFjL24IkuRBl-C0N";
 
-const norm = (s: string) => s.normalize("NFD").replace(/[^a-z0-9]/g, "").toLowerCase();
+const norm = (s: string) => s.normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");
 function coincide(carpeta: string, razon: string) {
   const c = norm(carpeta), r = norm(razon);
+  if (!c || !r) return false;
   return c === r || (c.length >= 4 && (r.includes(c) || c.includes(r)));
 }
 
