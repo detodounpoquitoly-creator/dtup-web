@@ -11,6 +11,8 @@ import { calcular, IVA_DEFAULT, ivaDeProducto } from "@/lib/calculos-costos";
 
 type Fila = Record<string, unknown>;
 const n = (v: unknown) => Number(v ?? 0);
+const POR_PAGINA = 500;
+const TANDA_ACTUALIZAR = 100;
 const money = (v: number) => v.toLocaleString("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 });
 const f = (v: unknown) => v ? new Date(String(v + "T12:00")).toLocaleDateString("es-AR") : "—";
 const fh = (v: unknown) => v ? new Date(String(v)).toLocaleString("es-AR") : "—";
@@ -23,6 +25,8 @@ export default function ListaVista({ rol }: { rol: string }) {
   const [cargando, setCargando] = useState(true);
   const [q, setQ] = useState("");
   const [proveedor, setProveedor] = useState("");
+  const [pagina, setPagina] = useState(0);
+  const [errorCarga, setErrorCarga] = useState("");
   const [marcados, setMarcados] = useState<Set<number>>(new Set());
   const [msg, setMsg] = useState("");
   const [rev, setRev] = useState(0); // al guardar una celda se vuelve a leer todo
@@ -33,12 +37,13 @@ export default function ListaVista({ rol }: { rol: string }) {
     (async () => {
       const [h, pr, pre, prov, al] = await Promise.all([
         traerTodo<Fila>((a, b) => sb.from("historial_costos_producto").select("*").eq("tipo_fuente", "lista").order("fecha_documento", { ascending: false }).order("id_historial", { ascending: false }).range(a, b)),
-        traerTodo<Fila>((a, b) => sb.from("productos").select("id_producto,nombre,codigo_ean,descuento_pct,tiene_iva,iva_pct,costo_base,percepcion_pct,retencion_pct,es_insumo").range(a, b)),
-        traerTodo<Fila>((a, b) => sb.from("precios").select("id_producto,costo_unitario").range(a, b)),
-        traerTodo<Fila>((a, b) => sb.from("proveedores").select("id_proveedor,razon_social").range(a, b)),
-        traerTodo<Fila>((a, b) => sb.from("alias_producto_proveedor").select("id_producto,id_proveedor").range(a, b)),
+        traerTodo<Fila>((a, b) => sb.from("productos").select("id_producto,nombre,codigo_ean,descuento_pct,tiene_iva,iva_pct,costo_base,percepcion_pct,retencion_pct,es_insumo").order("id_producto").range(a, b)),
+        traerTodo<Fila>((a, b) => sb.from("precios").select("id_producto,costo_unitario").order("id_producto").range(a, b)),
+        traerTodo<Fila>((a, b) => sb.from("proveedores").select("id_proveedor,razon_social").order("id_proveedor").range(a, b)),
+        traerTodo<Fila>((a, b) => sb.from("alias_producto_proveedor").select("id_producto,id_proveedor").order("id_alias").range(a, b)),
       ]);
       if (!vivo) return;
+      setErrorCarga([h, pr, pre, prov, al].find((x) => x.error)?.error?.message ?? "");
       // Proveedor actual del producto: el de su primer alias (misma definición que la vista Producto).
       const provActual = new Map<number, number>();
       for (const a of (al.data ?? [])) if (a.id_producto && a.id_proveedor && !provActual.has(n(a.id_producto))) provActual.set(n(a.id_producto), n(a.id_proveedor));
@@ -119,19 +124,28 @@ export default function ListaVista({ rol }: { rol: string }) {
     const filasMarcadas = filas.filter((x) => marcados.has(n(x.id_producto)) && x._comp !== "IGUAL" && x._comp !== "—");
     if (!filasMarcadas.length) { setMsg("Marcá al menos un producto que difiera (MAYOR o MENOR)."); return; }
     setActualizando(true); setMsg("Actualizando…");
+    const ids = filasMarcadas.map((x) => n(x.id_historial));
+    let aplicados = 0;
+    const res: { estado: string; detalle: string }[] = [];
     try {
-      const r = await fetch("/api/admin/listas/actualizar", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: filasMarcadas.map((x) => n(x.id_historial)) }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setMsg(j.error ?? "No se pudo actualizar"); return; }
-      const res = (j.resultados ?? []) as { estado: string; detalle: string }[];
+      // En tandas: la ruta tiene un máximo por pedido y así se ve el avance.
+      for (let i = 0; i < ids.length; i += TANDA_ACTUALIZAR) {
+        setMsg(`Actualizando… ${i} de ${ids.length}`);
+        const r = await fetch("/api/admin/listas/actualizar", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: ids.slice(i, i + TANDA_ACTUALIZAR) }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error ?? `Error ${r.status}`);
+        aplicados += Number(j.aplicados) || 0;
+        res.push(...((j.resultados ?? []) as typeof res));
+      }
       const pendientes = res.filter((x) => x.estado !== "aplicado");
-      setMsg(`${j.aplicados} producto(s) actualizados.` + (pendientes.length ? ` ${pendientes.length} no se aplicaron: ${[...new Set(pendientes.map((p) => p.estado))].join(", ")} (los costos que bajan se confirman en Productos → Costo bajó).` : ""));
+      setMsg(`${aplicados} producto(s) actualizados.` + (pendientes.length ? ` ${pendientes.length} no se aplicaron: ${[...new Set(pendientes.map((p) => p.estado))].join(", ")} (los costos que bajan se confirman en Productos → Costo bajó).` : ""));
       setMarcados(new Set());
-      setRev((v) => v + 1);
-    } finally { setActualizando(false); }
+    } catch (e) {
+      setMsg(`Se actualizaron ${aplicados} producto(s) y se cortó: ${e instanceof Error ? e.message : String(e)}. Volvé a intentar con los que quedaron pendientes.`);
+    } finally { setRev((v) => v + 1); setActualizando(false); }
   }
 
   async function editar(x: Fila, key: string, valor: string | boolean): Promise<string | null> {
@@ -205,6 +219,11 @@ export default function ListaVista({ rol }: { rol: string }) {
     return String(x._producto ?? "").toLowerCase().includes(t) || String(x._id_lista ?? "").toLowerCase().includes(t);
   });
 
+  const paginas = Math.max(1, Math.ceil(visibles.length / POR_PAGINA));
+  const pag = Math.min(pagina, paginas - 1);
+  const enPagina = visibles.slice(pag * POR_PAGINA, (pag + 1) * POR_PAGINA);
+  const boton = "rounded-md border border-line px-3 py-1 hover:bg-hover disabled:opacity-40";
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -215,9 +234,9 @@ export default function ListaVista({ rol }: { rol: string }) {
         <Link href="/panel/laboratorio/vistas" className="text-sm underline">Armar columnas →</Link>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto o lista…"
+        <input value={q} onChange={(e) => { setQ(e.target.value); setPagina(0); }} placeholder="Buscar producto o lista…"
           className="w-full max-w-sm rounded-md border border-line bg-panel px-3 py-2 text-sm" />
-        <select value={proveedor} onChange={(e) => setProveedor(e.target.value)} className="rounded-md border border-line bg-panel px-2 py-2 text-sm">
+        <select value={proveedor} onChange={(e) => { setProveedor(e.target.value); setPagina(0); }} className="rounded-md border border-line bg-panel px-2 py-2 text-sm">
           <option value="">Todos los proveedores</option>
           {proveedores.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
@@ -230,6 +249,7 @@ export default function ListaVista({ rol }: { rol: string }) {
           {actualizando ? "Actualizando…" : `Actualizar marcados (${marcados.size})`}
         </button>
       </div>
+      {errorCarga && <p className="rounded border border-line bg-panel p-2 text-sm text-accent">No se pudieron leer todos los datos: {errorCarga}</p>}
       {msg && <p className="rounded border border-line bg-panel p-2 text-sm">{msg}</p>}
       {cargandoCols || cargando ? <p className="text-sm text-muted">Cargando…</p>
       : cols.length === 0 ? (
@@ -243,8 +263,8 @@ export default function ListaVista({ rol }: { rol: string }) {
               {cols.map((c) => <th key={c.key} className="whitespace-nowrap p-2 text-left font-semibold text-muted">{defs.get(c.key)?.label ?? c.key}</th>)}
             </tr></thead>
             <tbody>
-              {visibles.slice(0, 500).map((x, i) => (
-                <tr key={i} className="border-t border-line hover:bg-hover/30">
+              {enPagina.map((x) => (
+                <tr key={n(x.id_historial)} className="border-t border-line hover:bg-hover/30">
                   {cols.map((c) => <td key={c.key} className="whitespace-nowrap p-2 font-mono">
                     {c.editable && EDIT[c.key]
                       ? <CeldaEdit key={`${n(x.id_historial)}-${c.key}-${String(x[EDIT[c.key].valor] ?? "")}`} valor={x[EDIT[c.key].valor] as string | number | boolean | null} tipo={EDIT[c.key].tipo}
@@ -255,7 +275,14 @@ export default function ListaVista({ rol }: { rol: string }) {
               ))}
             </tbody>
           </table>
-          {visibles.length > 500 && <p className="p-2 text-xs text-muted">Mostrando 500 de {visibles.length} filas.</p>}
+          {visibles.length > POR_PAGINA && (
+            <div className="sticky left-0 flex flex-wrap items-center gap-2 border-t border-line p-2 text-xs text-muted">
+              <span>Filas {pag * POR_PAGINA + 1} a {pag * POR_PAGINA + enPagina.length} de {visibles.length}</span>
+              <button className={boton} disabled={pag === 0} onClick={() => setPagina(pag - 1)}>← Anterior</button>
+              <span>Página {pag + 1} de {paginas}</span>
+              <button className={boton} disabled={pag >= paginas - 1} onClick={() => setPagina(pag + 1)}>Siguiente →</button>
+            </div>
+          )}
         </div>
       )}
     </div>
