@@ -1,0 +1,5 @@
+-- Backfill 2026-11-29: migracion aplicada en la base sin archivo en el repo.
+-- supabase_migrations version 20261107100453 ('archivos_tipo_recibo'); SQL tomado de schema_migrations.statements.
+-- NO volver a ejecutar: ya esta aplicada en dtup-petshop. Sirve solo como historial.
+
+alter table archivos_procesados drop constraint archivos_procesados_tipo_documento_check; alter table archivos_procesados add constraint archivos_procesados_tipo_documento_check check (tipo_documento = any (array['factura'::text, 'pago'::text, 'remito'::text, 'no_valido'::text, 'otro'::text, 'lista'::text, 'recibo'::text])); update archivos_procesados set tipo_documento = 'recibo' where id_archivo_drive in ('10-tZEXkj1tJ2qJO_SsMRI71Sx1I2dbKz','1nMmckdMe4FP1g0267OCXZxnOQ4GE-x6s','1bGgG2pvrEB-NV4QhSW1mkI9p6VZZnu9e','12Ik1VpTDs9Pt1261DzUmtxBAUEnxtAG2','110oRVgWFs0v9Nmi_glISZm24ERuJOHd-','1ym-7xBN7_qxIJBELI3mP9LbF43DMb8Jk','1MYzlhidiD4xYYM8jIQcYKartqk17sUZy','1sHA-6PBAAKUcfm-WKf4h06wKigPNij9S') and tipo_documento = 'pago' and id_movimiento_cc is null;
