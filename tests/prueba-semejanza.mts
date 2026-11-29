@@ -16,6 +16,10 @@ assert.ok(similitud("Fragancia Profesional 250 cc", "Fragancia Profesional 500 c
 assert.equal(similitud("Latas gel 80gr", "latas GEL 80 gr"), 1, "normaliza unidades, mayúsculas y pegado");
 assert.equal(normalizarTexto("Walker Electric Rep. 3,2 cc"), "walker electric repuesto 3.2 ml");
 
+assert.ok(similitud("Alimento Gato 15 kg", "Alimento Gato 15 ml") < 0.7, "kg no es ml");
+assert.equal(similitud("Alimento 0,5 kg", "Alimento 0,5 kg"), 1);
+assert.ok(similitud("Alimento Gato 500 g", "Alimento Gato 0,5 kg") > similitud("Alimento Gato 500 g", "Alimento Gato 5 kg"), "500 g = 0,5 kg");
+
 const candidatos = [
   { id_producto: 1, nombre: "Silicone Aerosol 400 cc" },
   { id_producto: 2, nombre: "Silicone Líquida 500 cc" },

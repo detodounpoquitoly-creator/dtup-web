@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
     mapeo: body.mapeo,
     usuario: nombre || user.email || 'admin',
     vinculos_confirmados: vinculosDe(body.vinculos_confirmados),
+    solo_filas: Array.isArray(body.solo_filas) ? body.solo_filas.map(Number).filter((n) => Number.isInteger(n) && n > 0) : undefined,
     lista_con_iva: body.lista_con_iva === true,
     lista_iva_pct: body.lista_con_iva === true ? Number(body.lista_iva_pct) || undefined : undefined,
   }, { aplicar: body.aplicar === true, registrar });
