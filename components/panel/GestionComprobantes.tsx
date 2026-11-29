@@ -76,7 +76,7 @@ export default function GestionComprobantes() {
     await cargarComps();
   }, [cargarComps]);
 
-  useEffect(() => { cargarTodo(); }, [cargarTodo]);
+  useEffect(() => { (async () => { await cargarTodo(); })(); }, [cargarTodo]);
 
   const etiquetaTipo = (nombre: string) => ETIQUETA_INICIAL[nombre] ?? labelTipoComprobante(nombre);
 

@@ -25,10 +25,10 @@ export default function PropuestasPage() {
       sb.from("propuestas_compra").select("*").order("id_propuesta", { ascending: false }).limit(200),
     ]);
     const err = a.error || b.error; if (err) return setMsg(err.message);
-    setProds(((a.data ?? []) as any[]).map((p) => ({ ...p, stock_actual: Number(p.stock_actual), stock_minimo: Number(p.stock_minimo) })));
-    setProps(((b.data ?? []) as any[]).map((p) => ({ ...p, cantidad_sugerida: Number(p.cantidad_sugerida) })));
+    setProds((a.data ?? []).map((p) => ({ ...p, stock_actual: Number(p.stock_actual), stock_minimo: Number(p.stock_minimo) })));
+    setProps((b.data ?? []).map((p) => ({ ...p, cantidad_sugerida: Number(p.cantidad_sugerida) })));
   }
-  useEffect(() => { cargar(); }, []);
+  useEffect(() => { (async () => { await cargar(); })(); }, []);
 
   const prod = (id: number) => prods.find((p) => p.id_producto === id);
   const pendientes = new Set(props.filter((p) => p.estado === "PENDIENTE" && p.id_producto).map((p) => p.id_producto as number));

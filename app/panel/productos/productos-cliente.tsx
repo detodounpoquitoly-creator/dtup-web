@@ -49,6 +49,26 @@ const vacio: Form = {
   costo_unitario: 0, precio_publico: 0, precio_reventa: 0, margen_publico: 0,
 };
 
+type FilaProd = {
+  id_producto: number;
+  marca?: string | null;
+  descripcion?: string | null;
+  imagen_url?: string | null;
+  tipo_fraccion?: string | null;
+  stock_actual: number | string;
+  stock_minimo: number | string;
+  percepcion_pct?: number | string | null;
+  retencion_pct?: number | string | null;
+  descuento_pct?: number | string | null;
+};
+type FilaPrecio = {
+  id_producto: number;
+  costo_unitario?: number | string | null;
+  precio_publico?: number | string | null;
+  precio_reventa?: number | string | null;
+  margen_publico?: number | string | null;
+};
+
 export type Filtro = "todos" | "alza" | "revisar" | "lista" | "bajo" | "stockbajo" | "negativo" | "referencia" | "ocultos" | "visibles" | "sinprecio" | "sincosto" | "inactivos" | "duplicados";
 const POR_PAGINA = 50;
 type Baja = { fuente: string; documento: string | null; proveedor: string | null; fecha: string; costo: number; variacion_pct: number };
@@ -85,9 +105,13 @@ const input = "w-full rounded-md border border-line bg-panel px-3 py-2 text-sm o
 const btn = "rounded-md border border-line px-3 py-2 text-sm hover:bg-hover";
 const selectCls = "rounded border border-line bg-panel px-2 py-1 text-sm";
 
-function CeldaEditable({ valor, onGuardar, tipo = "number" }: { valor: any; onGuardar: (v: any) => void; tipo?: "number" | "boolean" }) {
+function CeldaEditable({ valor, onGuardar, tipo = "number" }: { valor: string | number; onGuardar: (v: string) => void; tipo?: "number" | "boolean" }) {
   const [v, setV] = useState(String(valor));
-  useEffect(() => setV(String(valor)), [valor]);
+  const [valorPrevio, setValorPrevio] = useState(valor);
+  if (valor !== valorPrevio) {
+    setValorPrevio(valor);
+    setV(String(valor));
+  }
   return (
     <input type={tipo === "number" ? "number" : "text"} 
       className="w-full bg-transparent text-right outline-none focus:bg-hover px-1" 
@@ -106,7 +130,7 @@ export default function ProductosCliente({ filtroInicial = "todos" }: { filtroIn
   // Presentaciones hijas (x1, x3, x5). Existentes = hijos reales en la base. Marcas pendientes = solo en pantalla, todavía no crean nada.
   const presPorPadre = useMemo(() => {
     const m = new Map<number, Set<number>>();
-    for (const x of items as any[]) {
+    for (const x of items) {
       if (x.id_producto_padre && x.cantidad_fraccion) {
         if (!m.has(x.id_producto_padre)) m.set(x.id_producto_padre, new Set());
         m.get(x.id_producto_padre)!.add(Number(x.cantidad_fraccion));
@@ -138,8 +162,8 @@ export default function ProductosCliente({ filtroInicial = "todos" }: { filtroIn
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `HTTP ${res.status}`);
       setMsg(`Creada x${n} de ${p.nombre} (con la foto del padre).`);
       cargar();
-    } catch (e: any) {
-      setMsg(`Error creando x${n} de ${p.nombre}: ${e.message}`);
+    } catch (e) {
+      setMsg(`Error creando x${n} de ${p.nombre}: ${e instanceof Error ? e.message : e}`);
     }
   }
   const [pagina, setPagina] = useState(0);
@@ -178,13 +202,13 @@ export default function ProductosCliente({ filtroInicial = "todos" }: { filtroIn
   async function cargar() {
     // Sin permiso de costos no se consulta la tabla precios (trae el costo): se leen solo los precios de venta.
     const [p, pr] = await Promise.all([
-      traerTodo<Record<string, unknown>>((a, b) => sb.from("productos").select("*").order("nombre").order("id_producto").range(a, b)),
-      traerTodo<Record<string, unknown>>((a, b) => (can("productos.costos") ? sb.from("precios").select("*") : sb.from("panel_productos").select("id_producto,precio_publico,precio_reventa")).order("id_producto").range(a, b)),
+      traerTodo<FilaProd>((a, b) => sb.from("productos").select("*").order("nombre").order("id_producto").range(a, b)),
+      traerTodo<FilaPrecio>((a, b) => (can("productos.costos") ? sb.from("precios").select("*") : sb.from("panel_productos").select("id_producto,precio_publico,precio_reventa")).order("id_producto").range(a, b)),
     ]);
     if (p.error) return setMsg(p.error.message);
-    const precios = new Map((pr.data ?? []).map((x: any) => [x.id_producto, x]));
+    const precios = new Map((pr.data ?? []).map((x): [number, FilaPrecio] => [x.id_producto, x]));
     setItems(
-      (p.data ?? []).map((x: any) => ({
+      (p.data ?? []).map((x) => ({
         ...vacio,
         ...x,
         marca: x.marca ?? "", descripcion: x.descripcion ?? "",
@@ -215,7 +239,7 @@ export default function ProductosCliente({ filtroInicial = "todos" }: { filtroIn
       .then((r) => { const m = new Map<number, { precio: number; fecha: string }>(); for (const x of r.data ?? []) if (!m.has(x.id_producto)) m.set(x.id_producto, { precio: Number(x.precio_unitario), fecha: x.fecha_documento }); setListas(m); });
     if (can("productos.costos")) { cargarBajas(); cargarAlzas(); cargarCambios(); }
     cargarProveedores();
-    if (can("productos.costos")) sb.from("margenes_categoria").select("categoria,presentacion,margen").then((r) => setMargenes((r.data ?? []).map((m: any) => ({ ...m, margen: Number(m.margen) }))));
+    if (can("productos.costos")) sb.from("margenes_categoria").select("categoria,presentacion,margen").then((r) => setMargenes((r.data ?? []).map((m) => ({ ...m, margen: Number(m.margen) }))));
   }, [acc]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function cargarProveedores() {
@@ -319,8 +343,8 @@ export default function ProductosCliente({ filtroInicial = "todos" }: { filtroIn
     ]);
     const L = (n: unknown) => "$" + Number(n).toLocaleString("es-AR");
     const todos = [
-      ...(h.data ?? []).map((x: any) => ({ fecha: x.fecha_registro as string, id_producto: x.id_producto as number, usuario: x.usuario_responsable ?? "", texto: `Costo ${L(x.costo_anterior)} → ${L(x.costo_nuevo)} (${x.origen_cambio ?? "cambio"})` })),
-      ...(d.data ?? []).map((x: any) => ({ fecha: x.fecha as string, id_producto: x.id_producto as number, usuario: x.usuario ?? "", texto: `${({ OFERTA: "Oferta", MANTENER: "Se mantuvo el costo", ERROR: "Marcado como error" } as Record<string, string>)[x.decision] ?? x.decision} (${L(x.costo_actual)} vs ${L(x.costo_fuente)})${x.nota ? " · " + x.nota : ""}` })),
+      ...(h.data ?? []).map((x) => ({ fecha: x.fecha_registro as string, id_producto: x.id_producto as number, usuario: x.usuario_responsable ?? "", texto: `Costo ${L(x.costo_anterior)} → ${L(x.costo_nuevo)} (${x.origen_cambio ?? "cambio"})` })),
+      ...(d.data ?? []).map((x) => ({ fecha: x.fecha as string, id_producto: x.id_producto as number, usuario: x.usuario ?? "", texto: `${({ OFERTA: "Oferta", MANTENER: "Se mantuvo el costo", ERROR: "Marcado como error" } as Record<string, string>)[x.decision] ?? x.decision} (${L(x.costo_actual)} vs ${L(x.costo_fuente)})${x.nota ? " · " + x.nota : ""}` })),
     ].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 30);
     setCambios(todos);
   }
@@ -404,7 +428,7 @@ export default function ProductosCliente({ filtroInicial = "todos" }: { filtroIn
       return setMsg("Faltan código, nombre o categoría.");
     const f = form;
     // Solo se envían los campos que este usuario tiene permitidos (la base también lo vuelve a comprobar).
-    const prod: any = sello();
+    const prod: Record<string, unknown> = sello();
     if (can("productos.datos")) Object.assign(prod, {
       codigo_interno: f.codigo_interno, nombre: f.nombre, categoria: f.categoria,
       marca: f.marca || null, descripcion: f.descripcion || null, tiene_iva: f.tiene_iva,
@@ -422,7 +446,7 @@ export default function ProductosCliente({ filtroInicial = "todos" }: { filtroIn
     // Margen guardado sobre el costo con impuestos (la misma base con que se calcula el precio).
     const margen = (v: number) => margenDe(v, costoConImpuestos(f.costo_unitario, f));
     if (can("productos.costos")) {
-      const precio: any = {
+      const precio: Record<string, unknown> = {
         id_producto: id, costo_unitario: f.costo_unitario,
         margen_publico: margen(f.precio_publico), margen_reventa: margen(f.precio_reventa),
         fecha_actualizacion: new Date().toISOString(),
@@ -531,24 +555,25 @@ Solo se puede si no tiene stock, compras, ventas ni otros registros; si los tien
     setMsg(`Costo de ${p.nombre}: ${p.costo_unitario.toLocaleString("es-AR")} → ${c.toLocaleString("es-AR")}.`);
   }
 
-  async function actualizarCostoRapido(p: Form, campo: string, valor: any) {
+  async function actualizarCostoRapido(p: Form, campo: string, valor: number | boolean) {
     if (!can("productos.costos")) return;
     const id = p.id_producto!;
-    let updatesProd: any = { ...sello() };
+    const updatesProd: Record<string, unknown> = { ...sello() };
     // precios no tiene usuario_actualizacion (solo productos): el update de precios lleva solo la fecha.
-    let updatesPrec: any = { fecha_actualizacion: new Date().toISOString() };
-    
+    const updatesPrec: Record<string, unknown> = { fecha_actualizacion: new Date().toISOString() };
+
     if (campo === "costo_unitario") updatesPrec.costo_unitario = valor;
     else if (campo === "tiene_iva") updatesProd.tiene_iva = valor;
     else if (campo === "percepcion_pct") updatesProd.percepcion_pct = valor;
     else if (campo === "retencion_pct") updatesProd.retencion_pct = valor;
     else if (campo === "descuento_pct") {
-      if (!Number.isFinite(valor) || valor < 0 || valor > 100) return setMsg(`${p.nombre}: el descuento tiene que estar entre 0 y 100 %.`);
+      const pct = Number(valor);
+      if (!Number.isFinite(pct) || pct < 0 || pct > 100) return setMsg(`${p.nombre}: el descuento tiene que estar entre 0 y 100 %.`);
       // El costo se recalcula sobre el último precio de lista (sin descuento). Sin lista no hay base: solo se guarda el %.
       const lista = listas.get(id)?.precio;
-      updatesProd.descuento_pct = valor;
+      updatesProd.descuento_pct = pct;
       if (lista && lista > 0) {
-        const nuevo = costoConDescuento(lista, valor);
+        const nuevo = costoConDescuento(lista, pct);
         if (nuevo !== p.costo_unitario) updatesPrec.costo_unitario = nuevo;
       } else setMsg(`${p.nombre}: sin precio de lista cargado; el descuento se guardó pero el costo no cambió.`);
     }
@@ -564,8 +589,8 @@ Solo se puede si no tiene stock, compras, ventas ni otros registros; si los tien
         });
       }
       cargar();
-    } catch (e: any) {
-      setMsg(`Error actualizando ${p.nombre}: ${e.message}`);
+    } catch (e) {
+      setMsg(`Error actualizando ${p.nombre}: ${e instanceof Error ? e.message : e}`);
     }
   }
 
@@ -583,8 +608,8 @@ Solo se puede si no tiene stock, compras, ventas ni otros registros; si los tien
       const { error } = await sb.from("productos").update({ cantidad_fraccion: valor, ...sello() }).eq("id_producto", p.id_producto!);
       if (error) throw error;
       cargar();
-    } catch (e: any) {
-      setMsg(`Error actualizando ${p.nombre}: ${e.message}`);
+    } catch (e) {
+      setMsg(`Error actualizando ${p.nombre}: ${e instanceof Error ? e.message : e}`);
     }
   }
 
@@ -595,8 +620,8 @@ Solo se puede si no tiene stock, compras, ventas ni otros registros; si los tien
       const { error } = await sb.from("productos").update({ categoria, ...sello() }).eq("id_producto", p.id_producto!);
       if (error) throw error;
       cargar();
-    } catch (e: any) {
-      setMsg(`Error actualizando ${p.nombre}: ${e.message}`);
+    } catch (e) {
+      setMsg(`Error actualizando ${p.nombre}: ${e instanceof Error ? e.message : e}`);
     }
   }
 
@@ -644,32 +669,32 @@ Solo se puede si no tiene stock, compras, ventas ni otros registros; si los tien
     const a = { ...aux, ...patch }; setAux(a);
     setForm((f) => (f ? recalc({ ...f }, a) : f));
   };
-  const set = (k: keyof Form, v: any) => setForm((f) => {
+  const set = (k: keyof Form, v: string | number | boolean | null) => setForm((f) => {
     if (!f) return f;
-    const n = { ...f, [k]: v };
+    const n = { ...f, [k]: v } as Form;
     if (k === "categoria" || k === "es_fraccion" || k === "tipo_fraccion") {
       const m = sugerido(n);
       if (m != null) n.margen_publico = m;
       if (k !== "categoria") return recalc(n);
-      const a = { ...aux, pct: pctReventa(v) };
+      const a = { ...aux, pct: pctReventa(String(v)) };
       setAux(a);
       return recalc(n, a);
     }
     if (k === "tiene_iva") return recalc(n);
     return n;
   });
-  const numCalc = (k: "costo_unitario" | "margen_publico" | "percepcion_pct" | "retencion_pct") => (e: any) => {
+  const numCalc = (k: "costo_unitario" | "margen_publico" | "percepcion_pct" | "retencion_pct") => (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = Number(e.target.value);
     setForm((f) => (f ? recalc({ ...f, [k]: v }) : f));
   };
   // Percepción y retención como casilleros: al tildar se propone 3% y 4% (los de la planilla) y se puede cambiar.
   const alternarImpuesto = (k: "percepcion_pct" | "retencion_pct", on: boolean) =>
     setForm((f) => (f ? recalc({ ...f, [k]: on ? (k === "percepcion_pct" ? 3 : 4) : 0 }) : f));
-  const precioManual = (e: any) => {
+  const precioManual = (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = Number(e.target.value);
     setForm((f) => (f ? { ...f, precio_publico: v, precio_reventa: precioReventa(v, aux.pct) } : f));
   };
-  const num = (k: keyof Form) => (e: any) => set(k, Number(e.target.value));
+  const num = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement>) => set(k, Number(e.target.value));
 
   // Filtros que se muestran según permisos (los de costo solo con productos.costos; duplicados solo administrador).
   const filtrosVisibles = filtros.filter((x) => (!["sincosto", "revisar", "lista", "bajo", "alza"].includes(x.k) || can("productos.costos")) && (x.k !== "duplicados" || acc?.rol === "administrador"));
@@ -790,7 +815,7 @@ Solo se puede si no tiene stock, compras, ventas ni otros registros; si los tien
             {visiblesPag.map((p) => (
               <tr key={p.id_producto} className={"border-t border-line hover:bg-hover/30" + (p.estado !== "ACTIVO" ? " opacity-60" : "")}>
                 <td className="p-2">
-                  {(p as any).id_producto_padre ? (
+                  {p.id_producto_padre ? (
                     <div className="text-center text-xs text-muted" title="El stock es el del producto padre">padre</div>
                   ) : (
                     <div className="flex items-center justify-center gap-2">
@@ -839,7 +864,7 @@ Solo se puede si no tiene stock, compras, ventas ni otros registros; si los tien
                   </>
                 )}
                 <td className="p-2 text-center">
-                  {(p as any).id_producto_padre ? <span className="text-xs text-muted">—</span> : (
+                  {p.id_producto_padre ? <span className="text-xs text-muted">—</span> : (
                     <input
                       key={`cant-${p.id_producto}-${p.cantidad_fraccion ?? ""}`}
                       type="number" min={0} step="any"
@@ -854,7 +879,7 @@ Solo se puede si no tiene stock, compras, ventas ni otros registros; si los tien
                   )}
                 </td>
                 <td className="p-2 text-center">
-                  {(p as any).id_producto_padre ? <span className="text-xs text-muted">hija</span> : (
+                  {p.id_producto_padre ? <span className="text-xs text-muted">hija</span> : (
                     <div className="flex justify-center gap-2 text-xs">
                       {opcionesPresentacion(p.categoria, p.cantidad_fraccion).map((n) => {
                         const existe = presPorPadre.get(p.id_producto!)?.has(n) ?? false;

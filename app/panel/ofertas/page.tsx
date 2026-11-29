@@ -32,7 +32,7 @@ export default function OfertasPage() {
     const id = new URLSearchParams(window.location.search).get("producto");
     if (id) setIdp((actual) => actual || id);
   }
-  useEffect(() => { cargar(); }, []);
+  useEffect(() => { (async () => { await cargar(); })(); }, []);
 
   const nombre = (id: number) => prods.find((p) => p.id_producto === id)?.nombre ?? `#${id}`;
   const normal = (id: number) => prods.find((p) => p.id_producto === id)?.precio_publico ?? null;

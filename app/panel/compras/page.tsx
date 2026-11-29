@@ -43,7 +43,7 @@ export default function ComprobantesPage() {
     if (!cRes.error) setComps((cRes.data ?? []) as unknown as Comp[]);
   }, []);
 
-  useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => { (async () => { await cargar(); })(); }, [cargar]);
 
   // ─── Filtros lista ────────────────────────────────────────────────────────────
   const compsVisibles = useMemo(() => comps.filter((c) => {

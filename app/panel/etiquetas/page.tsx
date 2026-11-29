@@ -34,7 +34,7 @@ export default function EtiquetasPage() {
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
-    try { const g = localStorage.getItem("etiquetas_cfg"); if (g) setCfg({ ...CFG0, ...JSON.parse(g) }); } catch {}
+    (async () => { try { const g = localStorage.getItem("etiquetas_cfg"); if (g) setCfg({ ...CFG0, ...JSON.parse(g) }); } catch {} })();
     traerTodo<Prod>((a, b) => sb.from("panel_productos").select("id_producto,codigo_interno,nombre,es_fraccion,tipo_fraccion,precio_publico,precio_reventa").order("nombre").order("id_producto").range(a, b))
       .then((r) => { if (r.error) setMsg(r.error.message); setProds((r.data ?? []) as Prod[]); });
     // Vínculo padre → presentaciones hijas (x1/x3/x5). panel_productos no lo expone, así que se lee de productos.

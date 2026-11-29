@@ -225,7 +225,7 @@ export default function ProveedoresPage() {
   };
 
   useEffect(() => {
-    recargar();
+    (async () => { await recargar(); })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

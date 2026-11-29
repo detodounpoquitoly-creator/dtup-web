@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+import { test, expect } from '@playwright/test';
 
 // Vista de clientes: barra de precio, pestañas de mascota, badges de fraccionados y botón Agregar.
 // Corre contra BASE_URL (por defecto, la copia local servida con `next start`).

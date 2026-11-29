@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 export default function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const [ok, setOk] = useState(false);
-  useEffect(() => setOk(true), []);
+  useEffect(() => { (async () => { setOk(true); })(); }, []);
   if (!ok) return <span className="size-9" />;
   const dark = resolvedTheme === "dark";
   return (

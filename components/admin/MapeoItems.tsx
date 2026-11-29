@@ -3,8 +3,17 @@
 import { useEffect, useState } from 'react';
 import { SUPABASE_KEY } from '@/lib/supabase/key';
 
+type ItemMapeoAdmin = {
+  id_item: number;
+  descripcion_original: string;
+  codigo_proveedor: string | null;
+  cantidad: number | string;
+  precio_unitario: number | string;
+  importe: number | string;
+};
+
 export default function MapeoItems() {
-  const [items, setItems] = useState<any[]>([]);
+  const [items, setItems] = useState<ItemMapeoAdmin[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

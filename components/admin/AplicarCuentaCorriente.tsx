@@ -25,10 +25,10 @@ export default function AplicarCuentaCorriente() {
     ]);
     setCuentas((c.data || []) as Cuenta[]);
     const m: Record<number, string> = {};
-    (p.data || []).forEach((x: any) => { m[x.id_proveedor] = x.razon_social; });
+    (p.data || []).forEach((x) => { m[x.id_proveedor] = x.razon_social; });
     setNombres(m);
   }
-  useEffect(() => { cargarSaldos(); }, []);
+  useEffect(() => { (async () => { await cargarSaldos(); })(); }, []);
 
   async function correr(simular: boolean) {
     if (!simular && !window.confirm('Se van a escribir los movimientos en la cuenta corriente de los proveedores. ¿Aplicar?')) return;

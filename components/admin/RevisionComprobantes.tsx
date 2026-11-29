@@ -39,17 +39,21 @@ export default function RevisionComprobantes() {
     if (keepSel !== undefined) setSelId(keepSel);
   }
 
-  useEffect(() => { cargar(); }, []);
+  useEffect(() => { (async () => { await cargar(); })(); }, []);
 
   const visibles = comps.filter((c) => c.estado === tab);
   const sel = comps.find((c) => c.id_comprobante === selId) || null;
 
   useEffect(() => {
-    if (sel) { setNota(sel.nota_revision || ''); setCtaCte(!!sel.imputa_cta_cte); setStock(!!sel.imputa_stock); setMsg(''); }
+    (async () => {
+      if (sel) { setNota(sel.nota_revision || ''); setCtaCte(!!sel.imputa_cta_cte); setStock(!!sel.imputa_stock); setMsg(''); }
+    })();
   }, [selId]);
 
   useEffect(() => {
-    if (!visibles.find((c) => c.id_comprobante === selId)) setSelId(visibles[0]?.id_comprobante ?? null);
+    (async () => {
+      if (!visibles.find((c) => c.id_comprobante === selId)) setSelId(visibles[0]?.id_comprobante ?? null);
+    })();
   }, [tab, comps]);
 
   const sumaItems = sel ? sel.items.reduce((a, i) => a + Number(i.importe || 0), 0) : 0;

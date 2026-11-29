@@ -27,11 +27,11 @@ export default function CostosComprobantes() {
   async function cargar() {
     const { data, error } = await supabase.from('v_costos_comprobante').select('*').order('nombre');
     if (error) { setMsg('Error: ' + error.message); return; }
-    const lista = ((data || []) as any[]).map((x) => ({ ...x, costo_comprobante: Number(x.costo_comprobante), costo_actual: Number(x.costo_actual) })) as Fila[];
+    const lista = (data || []).map((x) => ({ ...x, costo_comprobante: Number(x.costo_comprobante), costo_actual: Number(x.costo_actual) })) as Fila[];
     setFilas(lista);
     setSel(new Set(lista.filter((f) => cambia(f) && !sospechosa(f)).map((f) => f.id_producto)));
   }
-  useEffect(() => { cargar(); }, []);
+  useEffect(() => { (async () => { await cargar(); })(); }, []);
 
   const visibles = filas.filter((f) => (!soloCambios || cambia(f)) && (!q.trim() || f.nombre.toLowerCase().includes(q.trim().toLowerCase())));
 
