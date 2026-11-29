@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
 
   if (guardar_alias && item.descripcion_original && comp?.id_proveedor) {
     // Upsert alias
-    await sb.from("alias_producto_proveedor").upsert(
+    const { error: errAlias } = await sb.from("alias_producto_proveedor").upsert(
       {
         id_proveedor: comp.id_proveedor,
         descripcion_original: item.descripcion_original,
@@ -71,6 +71,7 @@ export async function POST(req: NextRequest) {
       },
       { onConflict: "id_proveedor,descripcion_original" }
     );
+    if (errAlias) return NextResponse.json({ error: `Error guardando alias: ${errAlias.message}` }, { status: 500 });
 
     // Propagar a todos los ítems duplicados sin vincular del mismo proveedor+descripción
     const { data: propagacion } = await sb.rpc("vincular_duplicados", {
