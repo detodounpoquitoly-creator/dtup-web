@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { usuarioActual } from "@/lib/supabase/server";
 import { vincularRenglon } from "@/lib/vincular-renglon";
+import { ACCIONES, ACCIONES_COSTO, efectoFinal, type Efectos } from "@/lib/efectos-comprobante";
 
 // Guarda los datos editables de un comprobante (cabecera + renglones) y deja auditoría.
 // Funciona con o sin las columnas nuevas de Fase 3a: si la base todavía no las tiene,
@@ -21,6 +22,7 @@ const num = (v: unknown) => Number(v);
 const finito = (v: number) => Number.isFinite(v);
 const sinFuncion = (e: { code?: string }) => e.code === "42883" || e.code === "PGRST202";
 const MIGRACION = "supabase/migrations/20261126_comprobante_editar_borrar.sql";
+const MIGRACION_EFECTOS = "supabase/migrations/20261203_efecto_por_comprobante.sql";
 
 // Cambios opcionales del renglón: valida y devuelve sólo los que vinieron.
 function opcionales(it: ItemIn): { campos: Record<string, unknown>; error?: string } {
@@ -106,6 +108,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   const items = Array.isArray(body.items) ? (body.items as ItemIn[]) : [];
 
+  // Efecto propio de este comprobante (null = manda la regla). Con efectos ya aplicados no se cambia.
+  const efectos = !aprobado && body.efectos && typeof body.efectos === "object" ? (body.efectos as Efectos) : null;
+  if (efectos) {
+    const valido = (v: unknown, lista: string[]) => v === null || lista.includes(v as string);
+    if (!valido(efectos.cta, ACCIONES) || !valido(efectos.stock, ACCIONES) || !valido(efectos.costo, ACCIONES_COSTO)) {
+      return NextResponse.json({ error: "Efecto inválido" }, { status: 400 });
+    }
+  }
+  const hayColumnasEfecto = "efecto_cta_cte" in actual;
+  // Sin las columnas no se guarda en silencio: al aprobar se aplicaría la regla.
+  if (efectos && !hayColumnasEfecto && (efectos.cta || efectos.stock || efectos.costo)) {
+    return NextResponse.json({ error: `Para cambiar el efecto de este comprobante falta correr en Supabase ${MIGRACION_EFECTOS}. No se guardó nada.` }, { status: 409 });
+  }
+
   // Vinculación sola (borrador o aprobado): la misma lógica que Mapeo (lib/vincular-renglon.ts).
   const usuario = (nombre || user.email || "admin").slice(0, 150);
   const soloVincular = items.filter((it) => it.cantidad === undefined && it.id_producto !== undefined);
@@ -170,11 +186,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const cabeceraExtra: Record<string, unknown> = { ...cabeceraBase, perc_iibb: percIibb, perc_iva: percIva, retenciones };
   if (typeof body.imputa_costo === "boolean") cabeceraExtra.imputa_costo = body.imputa_costo;
   // Efectos: se guardan con el borrador para que sobrevivan a recargar la página.
-  const efectos: Record<string, unknown> = {};
-  if (typeof body.imputa_cta_cte === "boolean") efectos.imputa_cta_cte = body.imputa_cta_cte;
-  if (typeof body.imputa_stock === "boolean") efectos.imputa_stock = body.imputa_stock;
-  Object.assign(cabeceraBase, efectos);
-  Object.assign(cabeceraExtra, efectos);
+  const imputa: Record<string, unknown> = {};
+  if (typeof body.imputa_cta_cte === "boolean") imputa.imputa_cta_cte = body.imputa_cta_cte;
+  if (typeof body.imputa_stock === "boolean") imputa.imputa_stock = body.imputa_stock;
+  Object.assign(cabeceraBase, imputa);
+  Object.assign(cabeceraExtra, imputa);
   // Modificación: cuándo y quién (columnas nuevas; si la base no las tiene se reintenta sin ellas).
   const conModificacion = {
     ...cabeceraExtra,
@@ -194,6 +210,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (up.error) {
     if (up.error.code === "23505") return NextResponse.json({ error: "Ya existe un comprobante con ese tipo y número para el proveedor" }, { status: 409 });
     return NextResponse.json({ error: up.error.message }, { status: 500 });
+  }
+
+  // En una escritura aparte: al cambiar proveedor o tipo, el disparador de la base borra el efecto propio.
+  if (efectos && hayColumnasEfecto) {
+    const regla = await sb.from("regla_impacto_proveedor").select("accion_cta_cte,accion_stock,accion_costo")
+      .eq("id_proveedor", Number(cabeceraBase.id_proveedor ?? actual.id_proveedor)).eq("tipo_comprobante", tipo).maybeSingle();
+    if (regla.error) return NextResponse.json({ error: regla.error.message }, { status: 500 });
+    const final = efectoFinal(efectos, regla.data);
+    const ef = await sb.from("comprobantes_compra").update({
+      efecto_cta_cte: efectos.cta, efecto_stock: efectos.stock, efecto_costo: efectos.costo,
+      imputa_cta_cte: final.cta !== "sin_accion", imputa_stock: final.stock !== "sin_accion", imputa_costo: final.costo !== "sin_accion",
+    }).eq("id_comprobante", idComp);
+    if (ef.error) return NextResponse.json({ error: `No se pudo guardar el efecto: ${ef.error.message}` }, { status: 500 });
   }
 
   for (const it of items) {
