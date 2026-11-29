@@ -9,7 +9,7 @@ import PieTienda from "@/components/legal/pie-tienda";
 import CompartirReferido from "@/components/crecimiento/CompartirReferido";
 const money = (n:number) => Number(n).toLocaleString("es-AR", { style:"currency", currency:"ARS", maximumFractionDigits:2 });
 const ESTADOS: Record<string,string> = { PENDIENTE:"Pendiente", PAGADA:"Pagado", ENTREGADA:"Entregado", ANULADA:"Anulado" };
-type Item = { id_venta:number; nombre:string; cantidad:number; importe_total:number };
+type Item = { id_venta:number; nombre:string; cantidad:number; precio_unitario:number; importe_total:number };
 export default async function MisPedidos({ searchParams }: { searchParams: Promise<{ pago?: string }> }) {
   const { pago } = await searchParams;
   const { sb, user } = await usuarioActual();
@@ -55,7 +55,15 @@ export default async function MisPedidos({ searchParams }: { searchParams: Promi
           <article key={p.id_venta} className="rounded-xl border border-line bg-panel p-4">
             <div className="flex items-center justify-between"><p className="font-semibold">Pedido #{p.id_venta}</p><span className={`text-sm font-semibold ${p.estado === "ANULADA" ? "text-accent" : ""}`}>{ESTADOS[p.estado] ?? p.estado}</span></div>
             <p className="text-xs text-muted">{new Date(p.fecha_venta).toLocaleString("es-AR")}</p>
-            <ul className="mt-2 space-y-1 text-sm">{items.filter((i) => i.id_venta === p.id_venta).map((i, k) => <li key={k} className="flex justify-between"><span>{Number(i.cantidad)} × {i.nombre}</span><span className="text-muted">{money(i.importe_total)}</span></li>)}</ul>
+            <ul className="mt-2 space-y-1 text-sm">{items.filter((i) => i.id_venta === p.id_venta).map((i, k) => (
+              <li key={k} className="flex justify-between gap-2">
+                <span>
+                  {Number(i.cantidad)} × {i.nombre}
+                  <span className="block text-xs text-muted">{money(i.precio_unitario)} c/u</span>
+                </span>
+                <span className="shrink-0 text-muted">{money(i.importe_total)}</span>
+              </li>
+            ))}</ul>
             {p.nota_pedido && <p className="mt-2 text-xs text-muted">Nota: {p.nota_pedido}</p>}
             <p className="mt-2 text-right font-bold">{money(p.total)}</p>
             <Link href={`/ticket/${p.id_venta}`} target="_blank" className="mt-1 inline-block text-sm underline hover:text-accent">Ver / imprimir ticket</Link>

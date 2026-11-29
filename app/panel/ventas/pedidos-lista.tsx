@@ -8,7 +8,7 @@ const money = (n: number) => Number(n).toLocaleString("es-AR", { style: "currenc
 const ESTADOS: Record<string, string> = { PENDIENTE: "Pendiente", PAGADA: "Pagado", ENTREGADA: "Entregado", ANULADA: "Anulado" };
 // Columnas reales: ventas.fecha_venta, ventas.nota_pedido (no hay created_at, direccion ni notas).
 // items_venta no tiene nombre: sale del join con productos (FK items_venta.id_producto).
-type Item = { id_venta: number; cantidad: number; importe_total: number; productos: { nombre: string } | null };
+type Item = { id_venta: number; cantidad: number; precio_unitario: number; importe_total: number; productos: { nombre: string } | null };
 type Ped = { id_venta: number; fecha_venta: string; estado: string; total: number; nota_pedido: string | null; costo_envio: number; clientes: { nombre: string } | null };
 
 // Pedidos web activos (registro = false) o los que se movieron al registro (registro = true).
@@ -22,7 +22,7 @@ export default async function PedidosLista({ registro }: { registro: boolean }) 
   const peds = (v.data ?? []) as unknown as Ped[];
   const ids = peds.map((p) => p.id_venta);
   const it = ids.length
-    ? await sb.from("items_venta").select("id_venta,cantidad,importe_total,productos(nombre)").in("id_venta", ids)
+    ? await sb.from("items_venta").select("id_venta,cantidad,precio_unitario,importe_total,productos(nombre)").in("id_venta", ids)
     : { data: [] as unknown[] };
   const items = (it.data ?? []) as unknown as Item[];
   const cantRegistro = enRegistro.count ?? 0;
@@ -51,7 +51,13 @@ export default async function PedidosLista({ registro }: { registro: boolean }) 
             <p className="text-xs text-muted">{new Date(p.fecha_venta).toLocaleString("es-AR")}</p>
             <ul className="mt-2 space-y-1 text-sm">
               {items.filter((i: Item) => i.id_venta === p.id_venta).map((i: Item, k: number) => (
-                <li key={k} className="flex justify-between gap-2"><span>{Number(i.cantidad)} × {i.productos?.nombre ?? "Producto"}</span><span className="text-muted">{money(i.importe_total)}</span></li>
+                <li key={k} className="flex justify-between gap-2">
+                  <span>
+                    {Number(i.cantidad)} × {i.productos?.nombre ?? "Producto"}
+                    <span className="block text-xs text-muted">{money(i.precio_unitario)} c/u</span>
+                  </span>
+                  <span className="shrink-0 text-muted">{money(i.importe_total)}</span>
+                </li>
               ))}
             </ul>
             {p.nota_pedido && <p className="mt-2 rounded-md bg-hover p-2 text-xs">{p.nota_pedido}</p>}

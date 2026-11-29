@@ -101,9 +101,9 @@ export default async function Ticket({ params, searchParams }: { params: Promise
             <li key={k}>
               <div className="flex justify-between gap-2">
                 <span>{cant(i.cantidad)}{i.es_fraccion && i.tipo_fraccion ? ` ${i.tipo_fraccion}` : ""} × {i.nombre}</span>
-                {!envio && <span className="shrink-0">{money(i.importe_total)}</span>}
+                <span className="shrink-0">{money(i.importe_total)}</span>
               </div>
-              {!envio && Number(i.cantidad) !== 1 && <p className="pl-2 text-[10px]">{money(i.precio_unitario)} c/u</p>}
+              <p className="pl-2 text-[10px]">{money(i.precio_unitario)} c/u</p>
             </li>
           ))}
         </ul>
@@ -112,6 +112,7 @@ export default async function Ticket({ params, searchParams }: { params: Promise
         {envio ? (
           <>
             {venta.nota_pedido && (<><p className="font-bold">Dirección / aclaraciones</p><p className="whitespace-pre-wrap">{venta.nota_pedido}</p><Sep /></>)}
+            {descuento > 0.009 && (<><Fila a="Subtotal" b={money(venta.subtotal)} /><Fila a="Descuento" b={`- ${money(descuento)}`} /></>)}
             {costoEnvio > 0 && <Fila a="Costo de envío" b={money(costoEnvio)} />}
             {pendiente
               ? <div className="flex items-baseline justify-between"><span className="font-bold">A COBRAR</span><span className="text-base font-bold">{money(aPagar)}</span></div>
@@ -135,8 +136,6 @@ export default async function Ticket({ params, searchParams }: { params: Promise
         <div className="text-center text-[10px]">
           <p className="font-bold">{NEGOCIO.nombreComercial}</p>
           <p>{direccionCompleta}</p>
-          <p>{NEGOCIO.razonSocial}</p>
-          <p>CUIT {NEGOCIO.cuit}</p>
           <p>Tel. {NEGOCIO.telefono} · WhatsApp {NEGOCIO.whatsappVisible}</p>
           <p>{NEGOCIO.horarioTexto}</p>
         </div>
