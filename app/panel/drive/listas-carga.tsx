@@ -3,16 +3,13 @@
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
-import CargarLista from "../proveedores/cargar-lista";
 
-// Ly: la carga de listas del proveedor (componente que ya existía pero no estaba conectado
-// a ninguna pantalla) se usa desde Drive → Listas.
+// La carga de listas tiene una sola entrada: Cargar documentos → "Lista de precios". Desde acá solo se llega ahí.
 export default function ListasCarga({ proveedores }: {
   proveedores: { id_proveedor: number; razon_social: string }[];
 }) {
   const router = useRouter();
   const [idProv, setIdProv] = useState<number | "">("");
-  const [abierto, setAbierto] = useState(false);
   // La carga de listas la exige administrador en el servidor: a los demás no se les muestra el botón.
   const [esAdmin, setEsAdmin] = useState(false);
   useEffect(() => {
@@ -34,18 +31,11 @@ export default function ListasCarga({ proveedores }: {
           <option value="">Elegí el proveedor…</option>
           {proveedores.map((p) => <option key={p.id_proveedor} value={p.id_proveedor}>{p.razon_social}</option>)}
         </select>
-        <button type="button" disabled={!prov} onClick={() => setAbierto(true)}
+        <button type="button" disabled={!prov} onClick={() => router.push(`/panel/cargadedocumentos?tipo=lista&proveedor=${idProv}`)}
           className="rounded-md border border-line bg-panel px-3 py-2 text-sm font-semibold hover:bg-hover disabled:opacity-40">
           Cargar lista del proveedor
         </button>
       </div>
-      {abierto && prov && (
-        <CargarLista
-          proveedor={prov}
-          onCerrar={() => setAbierto(false)}
-          onListo={() => { setAbierto(false); router.refresh(); }}
-        />
-      )}
     </>
   );
 }
