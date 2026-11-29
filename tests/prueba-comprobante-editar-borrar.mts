@@ -266,4 +266,48 @@ await caso("borrar-previa: devuelve el detalle y llama a la función correcta", 
 
 delete (globalThis as G).sesionPrueba;
 delete (globalThis as G).adminPrueba;
+// --- Efecto propio del comprobante ---
+const confirmado = { ...comprobante, estado: "CARGADO", cta_cte_aplicada_at: null, efecto_cta_cte: null, efecto_stock: null, efecto_costo: null };
+const accionesSuma = { accion_cta_cte: "suma", accion_stock: "sin_accion", accion_costo: "sin_accion" };
+const conReglaSuma = (comp: Record<string, unknown>): Responder => conComprobante(comp, (l) => (l.nombre === "regla_impacto_proveedor" ? ok(accionesSuma) : undefined));
+const efectoSinTotal = { ...confirmado, total_comprobante: 0 };
+
+await caso("efecto: sin elección manda la regla (suma exige total)", async () => {
+  sesion(conReglaSuma(efectoSinTotal));
+  const res = await confirmar.POST(pedido({ aprobar: true }), params);
+  assert.equal(res.status, 422);
+  assert.match((await res.json()).error, /total/);
+});
+await caso("efecto: Sin acción anula una regla que suma", async () => {
+  const log = sesion(conReglaSuma({ ...efectoSinTotal, efecto_cta_cte: "sin_accion" }));
+  const res = await confirmar.POST(pedido({ aprobar: true }), params);
+  assert.equal(res.status, 200);
+  assert.ok(log.some((l) => l.nombre === "aprobar_comprobante"));
+});
+await caso("efecto: se guarda después de la cabecera, con imputa_* según lo elegido", async () => {
+  const log = sesion(conReglaSuma(confirmado));
+  const res = await editar.POST(pedido({ efectos: { cta: "sin_accion", stock: "suma", costo: null } }), params);
+  assert.equal(res.status, 200);
+  const cambios = log.filter((l) => l.nombre === "comprobantes_compra" && l.op === "update");
+  assert.deepEqual(cambios.at(-1)!.datos, { efecto_cta_cte: "sin_accion", efecto_stock: "suma", efecto_costo: null, imputa_cta_cte: false, imputa_stock: true, imputa_costo: false });
+});
+await caso("efecto: sin la migración, una elección no se guarda en silencio", async () => {
+  const log = sesion(conReglaSuma({ ...comprobante, estado: "CARGADO", cta_cte_aplicada_at: null }));
+  const res = await editar.POST(pedido({ efectos: { cta: "sin_accion", stock: null, costo: null } }), params);
+  assert.equal(res.status, 409);
+  assert.match((await res.json()).error, /20261203_efecto_por_comprobante/);
+  assert.ok(!log.some((l) => l.op === "update"));
+});
+await caso("efecto: sin la migración y sin elección se guarda normal", async () => {
+  const log = sesion(conReglaSuma({ ...comprobante, estado: "CARGADO", cta_cte_aplicada_at: null }));
+  const res = await editar.POST(pedido({ efectos: { cta: null, stock: null, costo: null } }), params);
+  assert.equal(res.status, 200);
+  assert.ok(!log.some((l) => l.op === "update" && "efecto_cta_cte" in (l.datos as object)));
+});
+await caso("efecto: un valor inválido se rechaza", async () => {
+  sesion(conReglaSuma(confirmado));
+  const res = await editar.POST(pedido({ efectos: { cta: "x", stock: null, costo: null } }), params);
+  assert.equal(res.status, 400);
+});
+
 informar();

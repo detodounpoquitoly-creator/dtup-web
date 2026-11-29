@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { usuarioActual } from "@/lib/supabase/server";
 import { descuentoGeneral, descuentoRenglones, totalCuadre } from "@/lib/comprobante-cuadre";
 import { previaCostos, renglonesConCosto, type RenglonCosto } from "@/lib/previa-costos";
+import { efectoFinal } from "@/lib/efectos-comprobante";
 
 // Aprobar único (paso 3): todos los botones de aprobar llegan acá y la única función que aplica efectos es
 // aprobar_comprobante (supabase/migrations/20261129_aprobar_unico.sql).
 //   aprobar = true (SÍ): cuenta corriente + stock (marca comprobante:<id>:item:<id>) + costo, según
-//                        regla_impacto_proveedor.accion_* del proveedor + tipo. Sin regla = sin efecto.
+//                        el efecto del comprobante (efecto_*) o, si no tiene, regla_impacto_proveedor.accion_*
+//                        del proveedor + tipo. Sin ninguno = sin efecto.
 //   aprobar = false (NO): queda en REVISAR, sin ningún efecto.
 // Sin efectos: paso 1 (confirma los requeridos, deja CARGADO) y previa_costos (qué costos cambiarían).
 
@@ -23,7 +25,8 @@ type Resultado = {
 // Detalle legible de lo que hizo la función (la pantalla muestra pasos[].detalle).
 function pasosDe(r: Resultado) {
   const pasos: { paso: string; ok: boolean; detalle: string }[] = [{ paso: "aprobar", ok: true, detalle: "APROBADO" }];
-  if (!r.regla) pasos.push({ paso: "regla", ok: true, detalle: "Sin regla del proveedor para este tipo: sin efectos." });
+  const sinEfectos = [r.accion_cta_cte, r.accion_stock, r.accion_costo].every((a) => !a || a === "sin_accion");
+  if (!r.regla && sinEfectos) pasos.push({ paso: "regla", ok: true, detalle: "Sin regla del proveedor para este tipo: sin efectos." });
   pasos.push({
     paso: "cuenta_corriente", ok: true,
     detalle: r.accion_cta_cte === "sin_accion" || !r.accion_cta_cte ? "No imputa a cuenta corriente."
@@ -76,13 +79,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ ok: true, estado: "REVISAR", pasos: [{ paso: "aprobar", ok: true, detalle: "Aprobar = NO: sin efectos." }] });
   }
 
-  // Efectos: solo la regla del proveedor + tipo.
+  // Efectos: el del comprobante y, si no tiene, la regla del proveedor + tipo.
   const regla = await sb.from("regla_impacto_proveedor").select("accion_cta_cte,accion_stock,accion_costo")
     .eq("id_proveedor", comp.id_proveedor).eq("tipo_comprobante", comp.tipo_comprobante).maybeSingle();
   if (regla.error) return NextResponse.json({ error: regla.error.message }, { status: 500 });
-  const cta = ["suma", "resta"].includes(regla.data?.accion_cta_cte ?? "");
-  const stock = ["suma", "resta"].includes(regla.data?.accion_stock ?? "");
-  const costo = regla.data?.accion_costo === "suma";
+  const efecto = efectoFinal({ cta: comp.efecto_cta_cte, stock: comp.efecto_stock, costo: comp.efecto_costo }, regla.data);
+  const cta = ["suma", "resta"].includes(efecto.cta);
+  const stock = ["suma", "resta"].includes(efecto.stock);
+  const costo = efecto.costo === "suma";
   const faltaTotal = cta && !(Number(comp.total_comprobante) > 0);
   const esTransferencia = /transferencia/i.test(String(comp.tipo_comprobante ?? ""));
   const numeroProvisorio = !comp.numero_comprobante || /^(BORRADOR|TRANSF)-/.test(String(comp.numero_comprobante));

@@ -24,6 +24,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     traerTodo<{ id_producto: number; nombre: string }>((a, b) =>
       sb.from("productos").select("id_producto,nombre").eq("estado", "ACTIVO").order("id_producto").range(a, b)),
   ]);
+  const reglas = await traerTodo<{ id_proveedor: number; tipo_comprobante: string; accion_cta_cte: string; accion_stock: string; accion_costo: string }>((a, b) =>
+    sb.from("regla_impacto_proveedor").select("id_proveedor,tipo_comprobante,accion_cta_cte,accion_stock,accion_costo")
+      .order("id_proveedor").order("tipo_comprobante").range(a, b));
   const prov = (proveedores ?? []).find((p) => p.id_proveedor === comp.id_proveedor);
 
   const ids = [...new Set((items ?? []).map((i) => i.id_producto).filter((x): x is number => !!x))];
@@ -60,6 +63,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       productos={prods ?? []}
       costos={costosComparables}
       imagenUrl={imagenUrl}
+      reglas={reglas.data ?? []}
     />
   );
 }
