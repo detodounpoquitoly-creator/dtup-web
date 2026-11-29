@@ -12,7 +12,7 @@ import { CATALOGOS, type ColumnaConfig } from "@/lib/vistas-columnas";
 import { seccionesDe, nombreSeccion } from "@/lib/secciones-tienda";
 import { useColumnas } from "@/lib/use-columnas";
 import { calcular, IVA_DEFAULT, precioConMargen, ivaDeProducto } from "@/lib/calculos-costos";
-import { costoFraccion, margenSugerido, opcionesPresentacion, precioFraccion, precioReventaCentena } from "@/lib/reglas-precios";
+import { costoFraccion, margenSugerido, opcionesPresentacion, precioFraccion, precioReventaCategoria } from "@/lib/reglas-precios";
 
 type Prod = Record<string, unknown>;
 const n = (v: unknown) => Number(v ?? 0);
@@ -88,7 +88,7 @@ export default function ProductoVista({ rol }: { rol: string }) {
           cantidad_fraccion: x.cantidad_fraccion == null ? null : Number(x.cantidad_fraccion),
         });
         const publCalc = margen != null ? precioConMargen(total, margen) : 0;
-        const revCalc = margen != null ? precioReventaCentena(publCalc, String(x.categoria ?? "")) : 0;
+        const revCalc = margen != null ? precioReventaCategoria(publCalc, String(x.categoria ?? "")) : 0;
         return {
           ...x,
           _precio_publico: n(pre.precio_publico),

@@ -4,7 +4,7 @@ import type { Database } from "@/supabase/schema/database.types";
 import { usuarioActual } from "@/lib/supabase/server";
 import { vincularRenglon } from "@/lib/vincular-renglon";
 import { costosHijo, precioConMargen, ivaDeProducto, totalYAlta } from "@/lib/calculos-costos";
-import { ALICUOTAS_IVA, aCentena, IDS_ENVASES, envaseDe, esQuimico, costoFraccion, margenDe, margenSugerido, precioReventaCentena } from "@/lib/reglas-precios";
+import { ALICUOTAS_IVA, aCentena, IDS_ENVASES, envaseDe, esQuimico, costoFraccion, margenDe, margenSugerido, precioReventaCategoria } from "@/lib/reglas-precios";
 
 // POST /api/stock/nuevo — alta de productos del panel (components/panel/ProductoForm.tsx, vistas stock y gestión).
 // Modo 1 — producto: { producto, precios, id_item? }
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
     // Un solo redondeo a la centena, solo del precio público: costo × (1 + margen) + envase, sin redondear antes.
     const precioPublico = mh != null ? (envaseY > 0 ? aCentena(costo * (1 + mh / 100) + envaseY) : precioSinEnvase) : fraccion.precioPublico;
     // La reventa es el 93 % del precio público (que ya incluye el envase), a la centena.
-    const precioReventa = mh != null ? precioReventaCentena(precioPublico, padre.categoria) : fraccion.precioReventa;
+    const precioReventa = mh != null ? precioReventaCategoria(precioPublico, padre.categoria) : fraccion.precioReventa;
 
     const { data: frac, error: e1 } = await sb.from("productos").insert({
       codigo_interno: Array.from(crypto.getRandomValues(new Uint8Array(4))).map((b) => b.toString(16).padStart(2, "0").toUpperCase()).join(""),

@@ -9,6 +9,9 @@ import { traerTodo } from "@/lib/supabase/todo";
 import { ALICUOTAS_IVA } from "@/lib/reglas-precios";
 import { Aviso, Modal, btn, btnPrimary, etiqueta, hoy, inputCls, money } from "./ui";
 
+const TANDA = 100; // filas por pedido al aplicar
+type Campo = "desc_pct" | "iva_pct" | "piibb_pct" | "piva_pct";
+const CAMPOS: [Campo, string][] = [["desc_pct", "Descuento %"], ["iva_pct", "IVA %"], ["piibb_pct", "PIIBB %"], ["piva_pct", "PIVA %"]];
 const SEPARADORES: [string, string][] = [["auto", "Detectar"], [";", "Punto y coma"], [",", "Coma"], ["\t", "Tabulación"], ["|", "Barra |"], ["espacios", "2 o más espacios"]];
 const ESTADOS: Record<string, string> = {
   aplicar: "Se actualiza", aplicado: "Actualizado", sin_cambio: "Sin cambio", baja: "Bajó (a confirmar)", sin_vincular: "Sin vincular",
@@ -118,6 +121,12 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
   const [aviso, setAviso] = useState("");
   const [cambiando, setCambiando] = useState<number | null>(null); // fila ya vinculada que se está corrigiendo
   const [catalogo, setCatalogo] = useState<{ id_producto: number; nombre: string }[]>([]); // se conserva entre recálculos
+  // Datos de la lista de este proveedor: se cargan una vez y después se confirman o editan.
+  const [cond, setCond] = useState<Record<Campo, string>>({ desc_pct: "", iva_pct: "", piibb_pct: "", piva_pct: "" });
+  const [datosInfo, setDatosInfo] = useState("Leyendo los datos de la lista de este proveedor…");
+  const [ivaFilas, setIvaFilas] = useState<Record<number, number>>({}); // IVA corregido en la fila
+  const [confirmadas, setConfirmadas] = useState<Set<number>>(new Set()); // bajas o saltos tildados
+  const [avance, setAvance] = useState("");
   // Ly: los OCR de las listas ya están en Drive (Proveedores/<prov>/Listas/*.pdfOcr.csv).
   const [archivosDrive, setArchivosDrive] = useState<{ id: string; nombre: string; modificado: string | null; contenido: string | null }[]>([]);
   const [avisoDrive, setAvisoDrive] = useState("");
@@ -131,6 +140,47 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
     return () => { vivo = false; };
   }, [proveedor.id_proveedor]);
 
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/admin/listas/perfil?proveedor=${proveedor.id_proveedor}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (!vivo) return;
+        const p = j.perfil ?? j.sugerido?.perfil;
+        if (p) {
+          if (typeof p.con_iva === "boolean" && ivaInicial == null) setConIva(p.con_iva);
+          const t = (v: unknown) => (v == null ? "" : String(v));
+          setCond({ desc_pct: t(p.desc_pct), iva_pct: t(p.iva_pct), piibb_pct: t(p.piibb_pct), piva_pct: t(p.piva_pct) });
+          if (p.con_iva && p.iva_pct != null) setIvaLista(String(p.iva_pct));
+          // El texto leído de una foto o PDF ya viene con su separador y columnas.
+          if (!textoInicial && p.columnas) {
+            setCol((c) => ({ ...c, ...p.columnas }));
+            setCab(p.cabecera === true);
+            if (p.separador) setSep(p.separador);
+          }
+        }
+        setDatosInfo(j.aviso ?? j.error ?? (j.perfil
+          ? `Datos guardados el ${new Date(j.fecha).toLocaleDateString("es-AR")}: confirmalos o editalos.`
+          : j.sugerido ? `Primera carga: revisá y guardá. ${j.sugerido.nota}` : "Primera carga de este proveedor: completá los datos. Quedan guardados."));
+      })
+      .catch(() => { if (vivo) setDatosInfo("No se pudieron leer los datos guardados."); });
+    return () => { vivo = false; };
+  }, [proveedor.id_proveedor, ivaInicial, textoInicial]);
+
+  const numero = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
+  const condiciones = () => ({ desc_pct: numero(cond.desc_pct), iva_pct: numero(cond.iva_pct), piibb_pct: numero(cond.piibb_pct), piva_pct: numero(cond.piva_pct) });
+
+  async function guardarDatos() {
+    try {
+      const r = await fetch("/api/admin/listas/perfil", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_proveedor: proveedor.id_proveedor, perfil: { separador: sep, cabecera: cab, columnas: col, con_iva: conIva, ...condiciones() } }),
+      });
+      const j = await r.json().catch(() => ({}));
+      setDatosInfo(!r.ok ? `No se guardaron los datos: ${j.error ?? r.status}` : j.aviso ?? "Datos del proveedor guardados.");
+    } catch (e) { setDatosInfo(`No se guardaron los datos: ${String(e)}`); }
+  }
+
   async function leerArchivo(f: File | undefined) {
     if (!f) return;
     if (f.size > 5_000_000) return setError("El archivo pesa más de 5 MB");
@@ -138,7 +188,7 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
   }
 
   // Cambiar separador, columnas o IVA obliga a simular de nuevo (las elecciones por número de fila ya no valen).
-  const invalidar = () => { setRes(null); setVinculos({}); setCambiando(null); };
+  const invalidar = () => { setRes(null); setVinculos({}); setIvaFilas({}); setConfirmadas(new Set()); setCambiando(null); };
 
   // Elegir (o quitar) un producto guarda el vínculo en el momento y recalcula solo esa fila.
   async function elegir(f: FilaLista, id: number | null) {
@@ -155,11 +205,10 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
     const nuevo = { ...vinculos };
     if (id) nuevo[f.fila] = id; else delete nuevo[f.fila];
     setVinculos(nuevo);
-    await enviar(false, nuevo, false, f.fila);
+    await enviar(nuevo, false, f.fila);
   }
 
-  async function enviar(aplicar: boolean, vin: Record<number, number> = vinculos, registrar = false, soloFila?: number) {
-    setBusy(true); setError(null);
+  function pedido(extra: Record<string, unknown>) {
     const s = sep === "auto" ? detectar(texto) : sep;
     // "2 o más espacios": se pasa a tabulaciones para el lector CSV.
     const contenido = s === "espacios" ? texto.split(/\r?\n/).map((l) => l.trim().replace(/\s{2,}/g, "\t")).join("\n") : texto;
@@ -168,30 +217,71 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
       columna_descripcion: col.descripcion, columna_precio: col.precio,
       columna_codigo: col.codigo || null, columna_descuento: col.descuento || null,
     };
-    try {
-      const r = await fetch("/api/admin/listas/importar", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id_proveedor: proveedor.id_proveedor, contenido, nombre_lista: nombre, fecha_lista: fecha, mapeo, aplicar, registrar, vinculos_confirmados: vin, solo_filas: soloFila ? [soloFila] : undefined, lista_con_iva: conIva, lista_iva_pct: conIva ? Number(ivaLista) : undefined }),
-      });
-      const j = await r.json();
-      if (!r.ok) setError(j.errores?.join(" · ") || j.error || `Error ${r.status}`);
-      else {
-        const nuevo = j as ResultadoLista;
-        if (nuevo.catalogo) setCatalogo(nuevo.catalogo);
-        if (!soloFila) setRes(nuevo);
-        else setRes((previo) => {
-          if (!previo) return nuevo;
-          const filas = previo.filas.map((x) => nuevo.filas.find((y) => y.fila === x.fila) ?? x);
-          const resumen: ResultadoLista["resumen"] = {};
-          for (const x of filas) resumen[x.estado] = (resumen[x.estado] ?? 0) + 1;
-          return { ...previo, filas, resumen };
-        });
-        if (aplicar) onListo();
-      }
-    } catch (e) { setError(String(e)); } finally { setBusy(false); }
+    return fetch("/api/admin/listas/importar", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id_proveedor: proveedor.id_proveedor, contenido, nombre_lista: nombre, fecha_lista: fecha, mapeo, lista_con_iva: conIva, lista_iva_pct: conIva ? Number(ivaLista) : undefined, condiciones: condiciones(), ...extra }),
+    }).then(async (r) => {
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.errores?.join(" · ") || j.error || `Error ${r.status}`);
+      return j as ResultadoLista;
+    });
   }
 
-  const aAplicar = res?.filas.filter((f) => f.estado === "aplicar").length ?? 0;
+  const conResumen = (previo: ResultadoLista, nuevas: FilaLista[]): ResultadoLista => {
+    const filas = previo.filas.map((x) => nuevas.find((y) => y.fila === x.fila) ?? x);
+    const resumen: ResultadoLista["resumen"] = {};
+    for (const x of filas) resumen[x.estado] = (resumen[x.estado] ?? 0) + 1;
+    return { ...previo, filas, resumen };
+  };
+
+  // Simular o cargar la lista (pendiente). Con soloFila, recalcula una sola.
+  async function enviar(vin: Record<number, number> = vinculos, registrar = false, soloFila?: number, ivas: Record<number, number> = ivaFilas) {
+    setBusy(true); setError(null);
+    try {
+      const nuevo = await pedido({ registrar, vinculos_confirmados: vin, iva_filas: ivas, solo_filas: soloFila ? [soloFila] : undefined });
+      if (nuevo.catalogo) setCatalogo(nuevo.catalogo);
+      if (!soloFila) { setRes(nuevo); setConfirmadas(new Set()); }
+      else {
+        // Una fila recalculada sola no puede ver repetidos: se controla acá.
+        const fila = nuevo.filas[0];
+        const otra = fila?.id_producto ? res?.filas.find((x) => x.fila !== fila.fila && x.id_producto === fila.id_producto && x.estado !== "invalida") : undefined;
+        const revisada: FilaLista[] = fila && otra ? [{ ...fila, estado: "invalida", detalle: `Producto repetido (ya aparece en la fila ${otra.fila})` }] : nuevo.filas;
+        setRes((previo) => (previo ? conResumen(previo, revisada) : nuevo));
+        setConfirmadas((c) => { const n = new Set(c); n.delete(soloFila); return n; });
+      }
+      if (registrar) {
+        setAviso(`Lista cargada: ${nuevo.registradas ?? 0} producto(s) guardados, sin cambiar costos ni precios.`);
+        await guardarDatos();
+        onListo();
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  }
+
+  // Aplica en tandas: se ve el avance y, si se corta, repetir no duplica (lo ya aplicado queda "sin cambio").
+  async function aplicar() {
+    if (!res) return;
+    const filas = res.filas.filter((f) => f.estado === "aplicar" || f.estado === "baja" || confirmadas.has(f.fila) || (f.vinculo === "manual" && !!f.id_producto)).map((f) => f.fila);
+    setBusy(true); setError(null);
+    const hechas: FilaLista[] = [];
+    try {
+      for (let i = 0; i < filas.length; i += TANDA) {
+        setAvance(`Aplicando ${i} de ${filas.length}…`);
+        const j = await pedido({ aplicar: true, solo_filas: filas.slice(i, i + TANDA), vinculos_confirmados: vinculos, iva_filas: ivaFilas, confirmadas: [...confirmadas] });
+        hechas.push(...j.filas);
+        if (j.errores.length) setAviso(j.errores.join(" · "));
+      }
+      await guardarDatos();
+    } catch (e) {
+      setError(`Se cortó después de ${hechas.length} de ${filas.length} filas: ${e instanceof Error ? e.message : String(e)}. Podés volver a aplicar: no se duplica.`);
+    } finally {
+      const fallas = hechas.filter((f) => f.estado === "error").length;
+      if (hechas.length) { setRes({ ...conResumen(res, hechas), estado: fallas ? "aplicado_con_errores" : "aplicado" }); onListo(); }
+      setConfirmadas(new Set()); setAvance(""); setBusy(false);
+    }
+  }
+
+  const tildable = (f: FilaLista) => f.estado === "baja" || f.estado === "sospechosa";
+  const aAplicar = (res?.filas.filter((f) => f.estado === "aplicar").length ?? 0) + confirmadas.size;
   const campoCol = (k: keyof typeof col, label: string) => (
     <label><span className={etiqueta}>{label}</span>
       <input className={inputCls} value={col[k]} onChange={(e) => { setCol({ ...col, [k]: e.target.value }); invalidar(); }} placeholder="—" />
@@ -247,8 +337,22 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
                 {ALICUOTAS_IVA.map((a) => <option key={a} value={a}>{String(a).replace(".", ",")}%</option>)}
               </select>
             )}
-            <span className="text-xs text-muted">{conIva ? `El costo base es precio ÷ ${(1 + Number(ivaLista) / 100).toLocaleString("es-AR", { maximumFractionDigits: 3 })}.` : "El costo base es el precio de la lista."}</span>
+            <span className="text-xs text-muted">{conIva ? `El costo base es precio ÷ (1 + IVA de cada producto; ${ivaLista.replace(".", ",")}% si no tiene uno propio).` : "El costo base es el precio de la lista."}</span>
           </div>
+        </div>
+        <div className="rounded-lg border border-line p-3">
+          <p className={etiqueta}>Datos de la lista de {proveedor.razon_social}</p>
+          <p className="mb-2 text-xs text-muted">{datosInfo}</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {CAMPOS.map(([k, t]) => (
+              <label key={k}><span className={etiqueta}>{t}</span>
+                <input className={inputCls} inputMode="decimal" value={cond[k]} placeholder="el de cada producto"
+                  onChange={(e) => { setCond({ ...cond, [k]: e.target.value }); setRes(null); setConfirmadas(new Set()); }} />
+              </label>
+            ))}
+            <button type="button" onClick={guardarDatos} disabled={busy} className={btn + " self-end"}>Guardar datos</button>
+          </div>
+          <p className="mt-2 text-xs text-muted">Vacío = se usa el dato de cada producto. Un producto con IVA propio (por ejemplo 10,5%) lo conserva; se puede corregir en su fila. Los datos y las columnas también se guardan al aplicar o cargar la lista.</p>
         </div>
         <textarea rows={8} className={inputCls + " font-mono text-xs"} value={texto} onChange={(e) => { setTexto(e.target.value); setRes(null); setVinculos({}); }}
           placeholder={"Cat Chow Adulto Carne 15kg;45000\nDog Chow Cachorro 21kg;52300,50"} />
@@ -280,11 +384,17 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
             <div className="max-h-[55vh] overflow-auto rounded-md border border-line">
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-hover"><tr>
-                  {["Fila", "Descripción en la lista", "Producto", "Costo", "Público", "Estado"].map((h) => <th key={h} className="px-2 py-1.5 text-left font-semibold text-muted">{h}</th>)}
+                  {["Aplicar", "Fila", "Descripción en la lista", "Producto", "IVA", "Costo", "Público", "Estado"].map((h) => <th key={h} className="px-2 py-1.5 text-left font-semibold text-muted">{h}</th>)}
                 </tr></thead>
                 <tbody className="divide-y divide-line">
                   {res.filas.filter((f) => vista === "todas" || grupoDe(f) === vista).map((f: FilaLista) => (
                     <tr key={f.fila} title={f.detalle}>
+                      <td className="px-2 py-1 text-center">
+                        {tildable(f) && res.estado === "simulado" ? (
+                          <input type="checkbox" className="accent-accent" disabled={busy} checked={confirmadas.has(f.fila)} aria-label={`Aplicar la fila ${f.fila}`}
+                            onChange={(e) => setConfirmadas((c) => { const n = new Set(c); if (e.target.checked) n.add(f.fila); else n.delete(f.fila); return n; })} />
+                        ) : f.estado === "aplicar" ? "✓" : ""}
+                      </td>
                       <td className="px-2 py-1 text-muted">{f.fila}</td>
                       <td className="px-2 py-1">{f.descripcion}</td>
                       <td className="px-2 py-1 min-w-48">
@@ -319,6 +429,14 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
                           </>
                         )}
                       </td>
+                      <td className="px-2 py-1">
+                        {f.iva_pct != null && res.estado === "simulado" ? (
+                          <select className={inputCls + " py-1 text-xs"} disabled={busy} value={String(f.iva_pct)} aria-label={`IVA de la fila ${f.fila}`}
+                            onChange={(e) => { const nuevo = { ...ivaFilas, [f.fila]: Number(e.target.value) }; setIvaFilas(nuevo); enviar(vinculos, false, f.fila, nuevo); }}>
+                            {[...new Set([0, ...ALICUOTAS_IVA, f.iva_pct])].sort((x, y) => x - y).map((v) => <option key={v} value={v}>{String(v).replace(".", ",")}%</option>)}
+                          </select>
+                        ) : f.iva_pct != null ? `${f.iva_pct}%` : "—"}
+                      </td>
                       <td className="px-2 py-1 whitespace-nowrap">{f.costo_nuevo != null ? `${money(f.costo_anterior ?? 0)} → ${money(f.costo_nuevo)}` : "—"}</td>
                       <td className="px-2 py-1 whitespace-nowrap">{f.precio_publico_nuevo != null ? `${money(f.precio_publico_anterior ?? 0)} → ${money(f.precio_publico_nuevo)}` : "—"}</td>
                       <td className="px-2 py-1 whitespace-nowrap">{ESTADOS[f.estado] ?? f.estado}{f.estado !== "aplicar" && f.estado !== "aplicado" ? <span className="block text-muted">{f.detalle}</span> : null}</td>
@@ -335,11 +453,11 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
 
         <div className="flex gap-2">
           <button onClick={onCerrar} className={btn + " flex-1"}>Cerrar</button>
-          <button onClick={() => enviar(false)} disabled={!texto.trim() || busy} className={btn + " flex-1"}>{busy ? "Procesando…" : "Simular"}</button>
-          <button onClick={() => enviar(false, vinculos, true)} disabled={!texto.trim() || busy} className={btn + " flex-1"}
+          <button onClick={() => enviar()} disabled={!texto.trim() || busy} className={btn + " flex-1"}>{busy ? "Procesando…" : "Simular"}</button>
+          <button onClick={() => enviar(vinculos, true)} disabled={!texto.trim() || busy} className={btn + " flex-1"}
             title="Deja la lista cargada con sus productos y la comparación; no cambia costos ni precios">Cargar lista (pendiente de confirmar)</button>
-          <button onClick={() => enviar(true)} disabled={!res || res.estado !== "simulado" || !aAplicar || busy} className={btnPrimary + " flex-1"}>
-            Aplicar {aAplicar ? `(${aAplicar})` : ""}
+          <button onClick={aplicar} disabled={!res || res.estado !== "simulado" || !aAplicar || busy} className={btnPrimary + " flex-1"}>
+            {avance || `Aplicar ${aAplicar ? `(${aAplicar})` : ""}`}
           </button>
         </div>
       </div>

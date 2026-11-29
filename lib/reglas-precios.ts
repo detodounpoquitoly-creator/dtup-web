@@ -139,8 +139,8 @@ export function presentacionFraccion(margenes: MargenCategoria[], p: {
   const precioSinEnvase = m != null ? precioPublico(costo, m) : 0;
   // Un solo redondeo a la centena, y solo del precio público: costo × (1 + margen) + envase, sin redondear antes.
   const precio = m != null ? (envase > 0 ? aCentena(costo * (1 + m / 100) + envase) : precioSinEnvase) : 0;
-  // La reventa es el 93 % del precio público (el que ya incluye el envase), a la centena, igual que en el servidor.
-  const reventa = precioReventaCentena(precio, p.categoria);
+  // Reventa: % del precio público (el que ya incluye el envase), en pesos enteros. Solo el público redondea a la centena.
+  const reventa = precioReventaCategoria(precio, p.categoria);
   return { n: p.n, costo, envase, precio, reventa };
 }
 
@@ -158,12 +158,12 @@ export function precioFraccion(margenes: MargenCategoria[], p: {
   const costo = costoFraccion(p.totalPadre, p.contenido, p.n);
   const m = costo > 0 ? margenSugerido(margenes, { categoria: p.categoria, es_fraccion: true, tipo_fraccion: p.tipo, cantidad_fraccion: p.n }) : null;
   const precio = m != null ? precioPublico(costo, m) : 0;
-  return { n: p.n, costo, precio, reventa: precio > 0 ? precioReventaCentena(precio, p.categoria) : 0 };
+  return { n: p.n, costo, precio, reventa: precioReventaCategoria(precio, p.categoria) };
 }
 
-// Reventa = % del público (87% artículos, 93% resto) con el mismo redondeo a centena que el público.
-export const precioReventaCentena = (publico: number, categoria: string | null | undefined) =>
-  publico > 0 ? Math.ceil((publico * pctReventa(categoria) / 100 - 0.000001) / 100) * 100 : 0;
+// Reventa = % del público (87% artículos, 93% resto) en pesos enteros: no redondea a la centena (regla de Ly, 28/11).
+export const precioReventaCategoria = (publico: number, categoria: string | null | undefined) =>
+  precioReventa(publico, pctReventa(categoria));
 
 // Presentaciones (fraccionados) por categoría. Químicos: en litros (0,25 y 0,5 = 250 y 500 cc). Artículos y Alimentos: 1, 3 y 5.
 const OPCIONES_PRESENTACION: Record<string, number[]> = {
