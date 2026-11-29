@@ -1,15 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { calcular, costoReceta, costosHijo, ivaDeProducto, IVA_DEFAULT, precioConMargen } from "@/lib/calculos-costos";
-import { aCentena, envaseDe, esQuimico, IDS_ENVASES, margenSugerido, precioReventaCentena, type MargenCategoria } from "@/lib/reglas-precios";
+import { aCentena, envaseDe, esQuimico, IDS_ENVASES, margenSugerido, precioReventaCategoria, type MargenCategoria } from "@/lib/reglas-precios";
 
 // Precio público y reventa de un producto con su Total Y. Químicos fraccionados: el envase (bidón en 5 L, botella más cara en el
-// resto) se suma al final del público, sin margen extra y a la centena; la reventa es el 93 % del precio público (con envase), a la centena.
+// resto) se suma al final del público, sin margen extra y a la centena; la reventa es el % del precio público (con envase) en pesos enteros.
 export function preciosDe(total: number, margen: number | null, categoria: string | null | undefined, esFraccion: boolean, cantidad: number | null | undefined, envases: Record<number, number>) {
   if (margen == null) return null;
   const sinEnvase = precioConMargen(total, margen);
   const envase = esFraccion && esQuimico(categoria) ? envaseDe(categoria, Number(cantidad), envases) : 0;
   const publico = envase > 0 ? aCentena(total * (1 + margen / 100) + envase) : sinEnvase;
-  return { publico, reventa: precioReventaCentena(publico, categoria) };
+  return { publico, reventa: precioReventaCategoria(publico, categoria) };
 }
 
 // Propaga el costo de `idBase` a sus dependientes, con UNA sola definición (costo base limpio en productos.costo_base y Total Y en

@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { usuarioActual } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { recalcularCosto } from '@/lib/recalcular-costo';
-import { IVA_DEFAULT, ivaDeProducto } from "@/lib/calculos-costos";
+import { ivaDeProducto } from '@/lib/calculos-costos';
+import { condicionesFila, leerPerfil, type Condiciones } from '@/lib/perfil-lista';
+
+export const maxDuration = 300;
 
 // Confirma una lista ya cargada: aplica el costo de los renglones marcados (ids de historial_costos_producto) a sus productos
 // con la FÓRMULA ÚNICA de Ly: costo base X = precio de la lista (sin restarle el descuento), el descuento de la lista queda en el
@@ -10,7 +13,6 @@ import { IVA_DEFAULT, ivaDeProducto } from "@/lib/calculos-costos";
 // Un costo que baja, uno que no cambia o un salto de más de 50 % no se aplican solos: se informan.
 // POST { ids: number[] }  →  { ok, aplicados, resultados: [{ id_historial, id_producto, estado, detalle }] }
 const UMBRAL_SOSPECHOSA = 50;
-const DESC_MAX = 40;
 
 export async function POST(request: NextRequest) {
   const { sb, user, rol, nombre } = await usuarioActual();
@@ -33,25 +35,27 @@ export async function POST(request: NextRequest) {
   const resultados: { id_historial: number; id_producto: number; estado: string; detalle: string }[] = [];
   const ahora = new Date().toISOString();
 
+  const perfiles = new Map<number, Condiciones>(); // datos de la lista de cada proveedor
   for (const f of filas) {
+    if (!perfiles.has(f.id_proveedor)) perfiles.set(f.id_proveedor, (await leerPerfil(sb, f.id_proveedor).catch(() => null))?.perfil ?? {});
     const r = (estado: string, detalle: string) => resultados.push({ id_historial: f.id_historial, id_producto: f.id_producto, estado, detalle });
     const { data: p } = await sb.from('productos').select('id_producto,nombre,costo_base,descuento_pct,iva_pct,tiene_iva,percepcion_pct,retencion_pct').eq('id_producto', f.id_producto).maybeSingle();
     if (!p) { r('sin_producto', 'El producto no existe'); continue; }
 
     const X = Number(f.precio_unitario);
     const costoAnterior = Number(p.costo_base) || 0;
-    const descLista = Number(f.descuento_pct) || 0;
-    const descProd = Number(p.descuento_pct) || 0;
-    // El descuento de la lista pasa al producto (hasta 40 %, como en el resto del sistema); sin descuento en la lista, queda el del producto.
-    const desc = descLista > 0 && descLista <= DESC_MAX ? descLista : descProd;
-    const ivaPct = ivaDeProducto(p);
+    const c = condicionesFila(p, perfiles.get(f.id_proveedor), { descuento: Number(f.descuento_pct) || 0 });
+    const desc = c.descPct;
+    const igual = (a: number, b: number) => Math.abs(a - b) < 0.005;
+    const mismasCondiciones = igual(desc, Number(p.descuento_pct) || 0) && igual(c.ivaPct, ivaDeProducto(p)) &&
+      igual(c.piibbPct, Number(p.percepcion_pct) || 0) && igual(c.pivaPct, Number(p.retencion_pct) || 0);
 
     if (!(X > 0)) { r('invalida', 'El precio de la lista no es válido'); continue; }
-    if (costoAnterior > 0 && Math.abs(X - costoAnterior) < 0.005 && desc === descProd) { r('sin_cambio', 'El costo ya coincide'); continue; }
+    if (costoAnterior > 0 && igual(X, costoAnterior) && mismasCondiciones) { r('sin_cambio', 'El costo ya coincide'); continue; }
     if (costoAnterior > 0 && X < costoAnterior) { r('baja', `El costo baja (${costoAnterior} → ${X}): se confirma en Productos → Costo bajó`); continue; }
     if (costoAnterior > 0 && (X / costoAnterior - 1) * 100 > UMBRAL_SOSPECHOSA) { r('sospechosa', `El costo sube más de ${UMBRAL_SOSPECHOSA} %: revisalo a mano`); continue; }
 
-    const res = await recalcularCosto(adm, f.id_producto, { X, descPct: desc, ivaPct, piibbPct: Number(p.percepcion_pct) || 0, pivaPct: Number(p.retencion_pct) || 0 }, usuario);
+    const res = await recalcularCosto(adm, f.id_producto, { X, ...c }, usuario);
     if (!('ok' in res)) { r('error', String((res as { error?: string }).error ?? 'No se pudo recalcular')); continue; }
 
     // Descuento de la lista en el producto, marca de precio confirmado e historial.

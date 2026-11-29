@@ -4,19 +4,21 @@
 //   EAN, alias_producto_proveedor (descripción exacta, normalizada como en la Edge Function), si no hay alias, el código del proveedor ya vinculado en items_compra de sus comprobantes, y si tampoco,
 //   Sin vínculo exacto, se sugieren productos parecidos
 //   (estado "sugerida"): no se aplican solos. Un vínculo confirmado queda guardado.
-// - Reglas: lib/reglas-precios.ts (margenes_categoria sobre costo con IVA + percepción + retención, redondeo a la
-//   centena, reventa 87% en ARTÍCULOS y 93% en el resto) y el umbral de 50%
-//   de diferencia "sospechosa" de CostosComprobantes. tipo_cambio según el check de historial_precios:
+// - Reglas: margen SIEMPRE de margenes_categoria sobre el Total (costo de lista − descuento + IVA + percepciones);
+//   preciosDe (envase en químicos; solo el público redondea a la centena; reventa en pesos enteros). Descuento, IVA y
+//   percepciones: lib/perfil-lista.ts. Las bajas y los cambios de más de 50% solo se aplican si se confirman.
+//   tipo_cambio según el check de historial_precios:
 //   AUMENTO_GENERAL si el precio sube, DESCUENTO si baja (COMPROBANTE y MANUAL quedan para sus orígenes).
 // - Escribe: precios, productos.precio_referencia, historial_costos, historial_precios y
 //   historial_costos_producto (tipo_fuente 'lista'; solo con alias, por su FK a alias_producto_proveedor).
 // Requiere el cliente con sesión de administrador (las políticas de precios/productos exigen es_admin).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/supabase/schema/database.types";
-import { calcular, IVA_DEFAULT, ivaDeProducto } from "@/lib/calculos-costos";
-import { propagarDependientes } from "@/lib/recalcular-costo";
-import { claveCodigo, claveDescripcion, guardarVinculo, leerVinculos } from "@/lib/vinculos-lista";
-import { ALICUOTAS_IVA, IVA_PCT, margenDe, margenSugerido, pctReventa, precioPublico, precioReventa, TOLERANCIA_LISTA, type MargenCategoria } from "@/lib/reglas-precios";
+import { calcular, ivaDeProducto } from "@/lib/calculos-costos";
+import { preciosDe, propagarDependientes } from "@/lib/recalcular-costo";
+import { condicionesFila, limpiarCondiciones, type Condiciones } from "@/lib/perfil-lista";
+import { asegurarAlias, claveCodigo, claveDescripcion, guardarVinculo, leerVinculos } from "@/lib/vinculos-lista";
+import { ALICUOTAS_IVA, esQuimico, IDS_ENVASES, IVA_PCT, margenDe, margenSugerido, TOLERANCIA_LISTA, type MargenCategoria } from "@/lib/reglas-precios";
 
 type Sb = SupabaseClient<Database>;
 type MapeoRow = Database["public"]["Tables"]["configuraciones_mapeo"]["Row"];
@@ -34,6 +36,12 @@ export type EntradaLista = {
   vinculos_confirmados?: Record<number, number>;
   // Recalcular solo estas filas (al elegir un producto en la pantalla no se rehace toda la lista).
   solo_filas?: number[];
+  // Datos de la lista del proveedor (null = el de cada producto).
+  condiciones?: Condiciones;
+  // IVA corregido en la fila: número de fila → %. Queda en el producto al aplicar.
+  iva_filas?: Record<number, number>;
+  // Bajas o cambios de más de 50% que la persona tildó para aplicar.
+  confirmadas?: number[];
   // La lista trae precios finales con IVA (21%): el costo neto se obtiene dividiendo por 1,21.
   lista_con_iva?: boolean;
   // Alícuota del IVA incluido en la lista (10,5 / 21 / 27). Sin valor válido: 21 (como antes).
@@ -64,7 +72,8 @@ export type FilaLista = {
   costo_nuevo: number | null;
   variacion_costo_pct: number | null;
   margen: number | null;
-  margen_origen: "actual" | "categoria" | null;
+  margen_origen: "categoria" | null;
+  iva_pct: number | null; // IVA usado en la fila
   precio_publico_anterior: number | null;
   precio_publico_nuevo: number | null;
   precio_reventa_nuevo: number | null;
@@ -78,6 +87,7 @@ export type ResultadoLista = {
   resumen: Partial<Record<EstadoFila, number>>;
   filas: FilaLista[];
   errores: string[];
+  registradas?: number; // renglones guardados con "Cargar lista (pendiente)"
   // Productos activos para elegir a mano un vínculo (solo si hay filas sin vincular o sugeridas).
   catalogo?: { id_producto: number; nombre: string }[];
 };
@@ -162,15 +172,6 @@ export function sugerir(descripcion: string, candidatos: { id_producto: number; 
   return [...mejor.values()].sort((x, y) => y.score - x.score).slice(0, max);
 }
 
-// Descuento de lista que se propaga al producto: solo si 0 < D% <= 40 (mismo tope que resolver_comprobante). 0 o vacío = 0%: no se toca.
-const descuentoPropagable = (d: number) => (Number(d) > 0 && Number(d) <= 40 ? Number(d) : null);
-// Total Y = X − X·D% + X·IVA% + X·IB% + X·PI% (misma regla única de lib/calculos-costos.ts).
-const totalY = (x: number, d: number, p: { iva_pct?: unknown; tiene_iva?: boolean; percepcion_pct?: unknown; retencion_pct?: unknown }) =>
-  calcular({
-    X: x, descPct: d,
-    ivaPct: ivaDeProducto(p),
-    piibbPct: Number(p.percepcion_pct) || 0, pivaPct: Number(p.retencion_pct) || 0,
-  }).total;
 export const UMBRAL_SOSPECHOSA = 50; // % de cambio de costo (mismo criterio que CostosComprobantes)
 const MAX_FILAS = 5000;
 const LOTE = 200;
@@ -216,7 +217,9 @@ const normCab = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").trim()
 // Las columnas de configuraciones_mapeo pueden ser el nombre de la cabecera, un número (1 = primera) o una letra (A).
 // Si descripción y precio se encuentran por nombre, fila_inicio es la fila de cabecera; si no, es la primera fila de datos.
 export function resolverColumnas(filas: string[][], m: Mapeo) {
-  const ini = Math.max(1, m.fila_inicio ?? 1);
+  let ini = Math.max(1, m.fila_inicio ?? 1);
+  const tiene = (f: string[]) => { const c = f.map(normCab); return [m.columna_descripcion, m.columna_precio].every((x) => !!x && c.includes(normCab(x))); };
+  if (!tiene(filas[ini - 1] ?? [])) { const i = filas.slice(0, 40).findIndex(tiene); if (i >= 0) ini = i + 1; }
   const cab = (filas[ini - 1] ?? []).map(normCab);
   const porNombre = (c: string | null) => (c ? cab.indexOf(normCab(c)) : -1);
   const porPosicion = (c: string | null) =>
@@ -342,7 +345,7 @@ export async function importarLista(cliente: SupabaseClient, e: EntradaLista, op
     const desc = col.descuento >= 0 ? parsearNumero(f[col.descuento]) ?? 0 : 0;
     const base: FilaLista = {
       fila: n, codigo, descripcion, precio_lista: precio, descuento_pct: desc, id_producto: null, producto: null, vinculo: null,
-      costo_anterior: null, costo_nuevo: null, variacion_costo_pct: null, margen: null, margen_origen: null,
+      costo_anterior: null, costo_nuevo: null, variacion_costo_pct: null, margen: null, margen_origen: null, iva_pct: null,
       precio_publico_anterior: null, precio_publico_nuevo: null, precio_reventa_nuevo: null, tipo_cambio: null,
       estado: "invalida", detalle: "",
     };
@@ -393,64 +396,95 @@ export async function importarLista(cliente: SupabaseClient, e: EntradaLista, op
   const prodPorId = new Map(productos.map((p) => [p.id_producto, p]));
   const precioPorId = new Map(precios.map((p) => [p.id_producto, p]));
 
+  // Envases de químicos fraccionados: su Total Y actual se suma al precio público.
+  let envases: Record<number, number> = {};
+  if (productos.some((p) => p.es_fraccion && esQuimico(p.categoria))) {
+    const r = await sb.from("precios").select("id_producto,costo_unitario").in("id_producto", IDS_ENVASES);
+    if (r.error) return fin("invalido", filas, ["precios (envases): " + r.error.message]);
+    envases = Object.fromEntries((r.data ?? []).map((x) => [x.id_producto, Number(x.costo_unitario) || 0]));
+  }
+
   // 5. Reglas.
+  const condProv = limpiarCondiciones({ ...e.condiciones, iva_pct: e.condiciones?.iva_pct ?? (e.lista_con_iva ? ivaDeLista(e) : null) });
+  const confirmadas = new Set(e.confirmadas ?? []);
+  const condPorFila = new Map<number, ReturnType<typeof condicionesFila>>();
   for (const f of filas) {
     if (f.estado !== "aplicar") continue;
     const p = prodPorId.get(f.id_producto!);
     if (!p) { f.estado = "invalida"; f.detalle = "El producto vinculado no existe"; continue; }
     const pr = precioPorId.get(p.id_producto);
     f.producto = p.nombre;
-    // Costo base LIMPIO (X): precio de lista sin descuento y, si la lista trae IVA, sin IVA. Se compara contra productos.costo_base
-    // (no contra precios.costo_unitario, que es el Total Y). Sin costo_base previo => "sin costo previo" (0), no se inventa comparación.
+    const c = condicionesFila(p, condProv, { iva: e.iva_filas?.[f.fila], descuento: f.descuento_pct });
+    condPorFila.set(f.fila, c);
+    f.iva_pct = c.ivaPct;
+    // Costo base LIMPIO (X): precio de lista sin descuento y, si la lista trae IVA, sin el IVA de la fila. Se compara contra
+    // productos.costo_base (no contra precios.costo_unitario, que es el Total Y). Sin costo_base previo => 0, no se inventa comparación.
     f.costo_anterior = Number(p.costo_base) > 0 ? Number(p.costo_base) : 0;
-    f.costo_nuevo = e.lista_con_iva ? Math.round((f.precio_lista! / (1 + ivaDeLista(e) / 100)) * 100) / 100 : f.precio_lista!;
+    f.costo_nuevo = e.lista_con_iva ? r2(f.precio_lista! / (1 + c.ivaPct / 100)) : f.precio_lista!;
     f.precio_publico_anterior = pr ? Number(pr.precio_publico) : 0;
     f.variacion_costo_pct = f.costo_anterior > 0 ? r2((f.costo_nuevo / f.costo_anterior - 1) * 100) : null;
-    // Un descuento de lista válido (0 < D% <= 40) y distinto del del producto se propaga a futuro aunque el costo base no cambie.
-    // 0 o vacío = 0%: no se inventa ni se borra ningún descuento existente.
-    const dNuevo = descuentoPropagable(f.descuento_pct);
-    const soloDescuento = dNuevo != null && Math.abs(dNuevo - (Number(p.descuento_pct) || 0)) > 0.005;
-    if (f.costo_anterior > 0 && Math.abs(f.costo_nuevo - f.costo_anterior) < 0.005 && !soloDescuento) { f.estado = "sin_cambio"; f.detalle = "El costo ya coincide"; continue; }
-    if (f.costo_anterior > 0 && f.costo_nuevo < f.costo_anterior * (1 - TOLERANCIA_LISTA)) {
-      f.estado = "baja";
-      f.detalle = `El costo baja ${f.variacion_costo_pct}% (${f.costo_anterior} → ${f.costo_nuevo}): no se aplica, ` +
-        (conAlias.has(p.id_producto) ? "queda para confirmar en Productos → Costo bajó" : "y el producto no tiene alias con este proveedor: revisalo a mano");
-      continue;
-    }
-    if (f.variacion_costo_pct !== null && Math.abs(f.variacion_costo_pct) > UMBRAL_SOSPECHOSA) {
-      f.estado = "sospechosa"; f.detalle = `El costo cambia ${f.variacion_costo_pct}% (más de ${UMBRAL_SOSPECHOSA}%): revisalo a mano en Productos`; continue;
-    }
-    const actual = pr ? Number(pr.margen_publico) : 0;
-    const sug = actual > 0 ? null : margenSugerido(margenes, p);
-    f.margen = actual > 0 ? actual : sug;
-    f.margen_origen = actual > 0 ? "actual" : sug !== null ? "categoria" : null;
-    if (f.margen === null || f.margen <= 0) { f.estado = "sin_margen"; f.detalle = `Sin margen en el producto ni en margenes_categoria para ${p.categoria}${p.es_fraccion ? ` / ${p.tipo_fraccion}` : ""}`; continue; }
-    f.precio_publico_nuevo = precioPublico(totalY(f.costo_nuevo, descuentoPropagable(f.descuento_pct) ?? (Number(p.descuento_pct) || 0), p), f.margen);
-    f.precio_reventa_nuevo = precioReventa(f.precio_publico_nuevo, pctReventa(p.categoria));
+    // Cambiar descuento, IVA o percepciones también cambia el costo total, aunque el costo base sea el mismo.
+    const distinto = (a: number, b: number) => Math.abs(a - b) > 0.005;
+    const cambianCondiciones = distinto(c.descPct, Number(p.descuento_pct) || 0) || distinto(c.ivaPct, ivaDeProducto(p)) ||
+      distinto(c.piibbPct, Number(p.percepcion_pct) || 0) || distinto(c.pivaPct, Number(p.retencion_pct) || 0);
+    if (f.costo_anterior > 0 && !distinto(f.costo_nuevo, f.costo_anterior) && !cambianCondiciones) { f.estado = "sin_cambio"; f.detalle = "El costo ya coincide"; continue; }
+    f.margen = margenSugerido(margenes, p);
+    f.margen_origen = f.margen !== null ? "categoria" : null;
+    const total = calcular({ X: f.costo_nuevo, ...c }).total;
+    const precios2 = f.margen !== null && f.margen > 0 ? preciosDe(total, f.margen, p.categoria, !!p.es_fraccion, p.cantidad_fraccion, envases) : null;
+    if (!precios2) { f.estado = "sin_margen"; f.detalle = `Sin margen en margenes_categoria para ${p.categoria}${p.es_fraccion ? ` / ${p.tipo_fraccion}` : ""}`; continue; }
+    f.precio_publico_nuevo = precios2.publico;
+    f.precio_reventa_nuevo = precios2.reventa;
     f.tipo_cambio = f.precio_publico_nuevo > f.precio_publico_anterior ? "AUMENTO_GENERAL" : f.precio_publico_nuevo < f.precio_publico_anterior ? "DESCUENTO" : null;
-    f.detalle = `Costo ${f.costo_anterior} → ${f.costo_nuevo}; público ${f.precio_publico_anterior} → ${f.precio_publico_nuevo} (margen ${f.margen}% ${f.margen_origen === "actual" ? "del producto" : "de la categoría"})`;
+    f.detalle = `Costo ${f.costo_anterior} → ${f.costo_nuevo}; público ${f.precio_publico_anterior} → ${f.precio_publico_nuevo} (margen ${f.margen}% de la categoría)`;
+    if (confirmadas.has(f.fila)) continue;
+    if (f.costo_anterior > 0 && f.costo_nuevo < f.costo_anterior * (1 - TOLERANCIA_LISTA)) {
+      f.estado = "baja"; f.detalle = `El costo baja ${f.variacion_costo_pct}% (${f.costo_anterior} → ${f.costo_nuevo}): tildalo para aplicarlo`;
+    } else if (f.variacion_costo_pct !== null && Math.abs(f.variacion_costo_pct) > UMBRAL_SOSPECHOSA) {
+      f.estado = "sospechosa"; f.detalle = `El costo cambia ${f.variacion_costo_pct}% (más de ${UMBRAL_SOSPECHOSA}%): revisalo y tildalo para aplicarlo`;
+    }
   }
 
+  const usuarioDe = (e.usuario?.trim() || "importador-listas").slice(0, 150);
+  // Los vínculos elegidos a mano quedan guardados sea cual sea el estado de la fila (también si no hay cambios de costo).
+  // Todo producto vinculado que se escribe necesita su alias: el historial por proveedor depende de él.
+  const asegurarVinculos = async (todos = false) => {
+    for (const f of filas) {
+      if (!f.id_producto || f.estado === "invalida") continue;
+      if (f.vinculo === "manual") {
+        const kCod = f.codigo && vecesCodigo.get(claveCodigo(f.codigo)) === 1 ? f.codigo : null;
+        const g = await guardarVinculo(cliente, { id_proveedor: e.id_proveedor, id_producto: f.id_producto, descripcion: f.descripcion, codigo: kCod, usuario: usuarioDe });
+        if (g.error) f.detalle += ` · no se guardó el vínculo: ${g.error}`;
+        else conAlias.add(f.id_producto);
+      } else if ((todos || f.estado === "aplicar") && !conAlias.has(f.id_producto)) {
+        const err = await asegurarAlias(cliente, e.id_proveedor, f.id_producto, f.descripcion, usuarioDe);
+        if (err) f.detalle += ` · sin alias con este proveedor: ${err}`;
+        else conAlias.add(f.id_producto);
+      }
+    }
+  };
+
   if (!op.aplicar) {
-    // Cargar la lista: solo los productos nuestros (con alias de este proveedor); lo demás se ignora.
+    // Cargar la lista: deja un renglón por cada producto vinculado, sin cambiar costos ni precios.
+    let registradas: number | undefined;
     if (op.registrar) {
-      const usuarioReg = (e.usuario?.trim() || "importador-listas").slice(0, 150);
+      await asegurarVinculos(true);
       const reg = filas
-        .filter((f) => f.id_producto && f.precio_lista != null && conAlias.has(f.id_producto) && ["aplicar", "sin_cambio", "baja", "sospechosa", "sin_margen"].includes(f.estado))
+        .filter((f) => f.id_producto && f.costo_nuevo != null && conAlias.has(f.id_producto) && ["aplicar", "sin_cambio", "baja", "sospechosa", "sin_margen"].includes(f.estado))
         .map((f) => ({
-          // Precio de la lista SIN restarle el descuento (regla de Ly: el costo base no resta el descuento; el descuento va aparte).
-          id_producto: f.id_producto!, id_proveedor: e.id_proveedor,
-          precio_unitario: e.lista_con_iva ? Math.round((f.precio_lista! / (1 + ivaDeLista(e) / 100)) * 100) / 100 : f.precio_lista!,
-          descuento_pct: f.descuento_pct,
-          fecha_documento: e.fecha_lista, tipo_fuente: "lista", numero_documento: op.registrar!.id_lista.slice(0, 50), usuario_responsable: usuarioReg,
+          // Costo base SIN restarle el descuento (regla de Ly: el descuento va aparte).
+          id_producto: f.id_producto!, id_proveedor: e.id_proveedor, precio_unitario: f.costo_nuevo!,
+          descuento_pct: f.descuento_pct || condProv.desc_pct || 0,
+          fecha_documento: e.fecha_lista, tipo_fuente: "lista", numero_documento: op.registrar!.id_lista.slice(0, 50), usuario_responsable: usuarioDe,
         }));
       if (reg.length) {
         const h = await sb.from("historial_costos_producto").upsert(reg, { onConflict: "id_producto,id_proveedor,precio_unitario,fecha_documento", ignoreDuplicates: true });
         if (h.error) return fin("invalido", filas, ["historial_costos_producto: " + h.error.message]);
       }
+      registradas = reg.length;
     }
     const pendientes = filas.some((f) => f.estado === "sugerida" || f.estado === "sin_vincular");
-    return { ...fin("simulado", filas), catalogo: pendientes ? catalogo : undefined };
+    return { ...fin("simulado", filas), registradas, catalogo: pendientes ? catalogo : undefined };
   }
 
   // 6. Escritura por producto (cada paso informa su error en la fila).
@@ -459,14 +493,7 @@ export async function importarLista(cliente: SupabaseClient, e: EntradaLista, op
   const ahora = new Date().toISOString();
   let fallas = 0;
   const eanAsignados = new Set<string>();
-  // Los vínculos elegidos a mano quedan guardados sea cual sea el estado de la fila (también si no hay cambios de costo).
-  for (const f of filas) {
-    if (f.vinculo !== "manual" || !f.id_producto || f.estado === "invalida") continue;
-    const kCod = f.codigo && vecesCodigo.get(claveCodigo(f.codigo)) === 1 ? f.codigo : null;
-    const g = await guardarVinculo(cliente, { id_proveedor: e.id_proveedor, id_producto: f.id_producto, descripcion: f.descripcion, codigo: kCod, usuario });
-    if (g.error) f.detalle += ` · no se guardó el vínculo: ${g.error}`;
-    else conAlias.add(f.id_producto);
-  }
+  await asegurarVinculos();
   for (const f of filas) {
     // Bajas: solo se guarda el precio de lista (con alias) para que aparezcan en v_costos_bajaron.
     if (f.estado === "baja" && conAlias.has(f.id_producto!)) {
@@ -480,8 +507,16 @@ export async function importarLista(cliente: SupabaseClient, e: EntradaLista, op
     if (f.estado !== "aplicar") continue;
     const id = f.id_producto!, costo = f.costo_nuevo!, pub = f.precio_publico_nuevo!, rev = f.precio_reventa_nuevo!;
     const pr = precioPorId.get(id);
-    const dProp = descuentoPropagable(f.descuento_pct);
-    const base = totalY(costo, dProp ?? (Number(prodPorId.get(id)!.descuento_pct) || 0), prodPorId.get(id)!); // Total Y: lo que va a precios.costo_unitario
+    const c = condPorFila.get(f.fila)!, actual = prodPorId.get(id)!;
+    const base = calcular({ X: costo, ...c }).total; // Total Y: lo que va a precios.costo_unitario
+    const cambia = (a: number, b: number) => Math.abs(a - b) > 0.005;
+    // Solo se escriben en el producto las condiciones que cambian.
+    const condiciones = {
+      ...(cambia(c.descPct, Number(actual.descuento_pct) || 0) ? { descuento_pct: c.descPct } : {}),
+      ...(cambia(c.ivaPct, ivaDeProducto(actual)) ? { iva_pct: c.ivaPct, tiene_iva: c.ivaPct > 0 } : {}),
+      ...(cambia(c.piibbPct, Number(actual.percepcion_pct) || 0) ? { percepcion_pct: c.piibbPct } : {}),
+      ...(cambia(c.pivaPct, Number(actual.retencion_pct) || 0) ? { retencion_pct: c.pivaPct } : {}),
+    };
     const valores = {
       costo_unitario: r2(base), margen_publico: r2(margenDe(pub, base)), precio_publico: pub,
       margen_reventa: r2(margenDe(rev, base)), precio_reventa: rev, fecha_actualizacion: ahora,
@@ -496,7 +531,7 @@ export async function importarLista(cliente: SupabaseClient, e: EntradaLista, op
     const eanNuevo = f.codigo && /^\d{12,14}$/.test(f.codigo) && !prodPorId.get(id)!.codigo_ean && !porEan.has(f.codigo) && !eanAsignados.has(f.codigo) ? f.codigo : null;
     if (eanNuevo) { eanAsignados.add(eanNuevo); porEan.set(eanNuevo, id); }
     const pasos = await Promise.all([
-      sb.from("productos").update({ costo_base: costo, ...(dProp != null ? { descuento_pct: dProp } : {}), precio_referencia: false, fecha_actualizacion: ahora, usuario_actualizacion: usuario, ...(eanNuevo ? { codigo_ean: eanNuevo } : {}) }).eq("id_producto", id),
+      sb.from("productos").update({ costo_base: costo, ...condiciones, precio_referencia: false, fecha_actualizacion: ahora, usuario_actualizacion: usuario, ...(eanNuevo ? { codigo_ean: eanNuevo } : {}) }).eq("id_producto", id),
       // Si solo cambió el descuento (el costo base es el mismo) no se registra un cambio de costo inexistente.
       (f.costo_anterior ?? 0) > 0 && Math.abs(costo - (f.costo_anterior ?? 0)) < 0.005
         ? Promise.resolve({ error: null })
@@ -520,8 +555,8 @@ export async function importarLista(cliente: SupabaseClient, e: EntradaLista, op
     if (errs.length) { f.estado = "error"; f.detalle = `Precio actualizado, pero falló: ${errs.join("; ")}`; fallas++; }
     else {
       f.estado = "aplicado"; if (!conAlias.has(id)) f.detalle += " · sin historial por proveedor (el producto no tiene alias con este proveedor)";
-      // Los hijos y las recetas que dependen de este producto se recalculan solos (costo base y Total Y); los precios cargados no se tocan.
-      try { await propagarDependientes(sb as unknown as SupabaseClient, id, false); } catch { /* no falla la importación por la propagación */ }
+      // Los hijos y las recetas que dependen de este producto se recalculan solos: costo y precios.
+      try { await propagarDependientes(sb as unknown as SupabaseClient, id, true); } catch { /* no falla la importación por la propagación */ }
     }
   }
   // Trazabilidad: una fila por importación aplicada (tabla listas_importadas).

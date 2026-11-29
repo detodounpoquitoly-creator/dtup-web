@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { usuarioActual } from '@/lib/supabase/server';
 import { importarLista, type EntradaLista } from '@/lib/scripts/importar-lista';
+import { limpiarCondiciones } from '@/lib/perfil-lista';
+
+export const maxDuration = 300;
 
 // POST { id_proveedor, contenido (texto CSV), nombre_lista, fecha_lista, id_mapeo? | mapeo?, vinculos_confirmados?, aplicar? }
 // Por defecto simula y devuelve fila por fila lo que cambiaría; con aplicar=true escribe precios e historiales.
@@ -11,6 +14,15 @@ function vinculosDe(v: unknown): Record<number, number> | undefined {
   for (const [fila, id] of Object.entries(v as Record<string, unknown>)) {
     const f = Number(fila), p = Number(id);
     if (Number.isInteger(f) && f > 0 && Number.isInteger(p) && p > 0) out[f] = p;
+  }
+  return out;
+}
+
+function ivaDe(v: unknown): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const [fila, iva] of Object.entries((v ?? {}) as Record<string, unknown>)) {
+    const f = Number(fila), i = Number(iva);
+    if (Number.isInteger(f) && f > 0 && Number.isFinite(i) && i >= 0 && i < 100) out[f] = i;
   }
   return out;
 }
@@ -53,6 +65,9 @@ export async function POST(request: NextRequest) {
     solo_filas: Array.isArray(body.solo_filas) ? body.solo_filas.map(Number).filter((n) => Number.isInteger(n) && n > 0) : undefined,
     lista_con_iva: body.lista_con_iva === true,
     lista_iva_pct: body.lista_con_iva === true ? Number(body.lista_iva_pct) || undefined : undefined,
+    condiciones: limpiarCondiciones(body.condiciones as Record<string, unknown> | undefined),
+    iva_filas: ivaDe(body.iva_filas),
+    confirmadas: Array.isArray(body.confirmadas) ? body.confirmadas.map(Number).filter((n) => Number.isInteger(n) && n > 0) : undefined,
   }, { aplicar: body.aplicar === true, registrar });
 
   const status = { invalido: 400, sin_permiso: 403 }[res.estado as string] ?? 200;

@@ -61,7 +61,7 @@ const responder = (e: Esc = {}): Responder => (l) => {
     case "vinculo_lista_proveedor:select": return e.sinTabla ? { data: null, error: { code: "PGRST205", message: "no está en el schema cache" } } : { data: e.vinculos ?? [], error: null };
     case "proveedores:select": return { data: { id_proveedor: 7 }, error: null };
     case "configuraciones_mapeo:select": return { data: e.mapeoTabla ?? null, error: null };
-    case "alias_producto_proveedor:select": return { data: ALIAS, error: null };
+    case "alias_producto_proveedor:select": { const eq = l.filtros.find((f) => f[0] === "eq" && f[1] === "id_producto"); return { data: eq ? ALIAS.filter((a) => a.id_producto === eq[2]) : ALIAS, error: null }; }
     case "items_compra:select": return { data: CODIGOS, error: null };
     // Sin filtro "in" es la lectura del catálogo para elegir a mano.
     case "productos:select": return { data: (e.productos ?? PRODUCTOS).filter((p) => (e.conCatalogo && !l.filtros.some((f) => f[0] === "in")) || ids.includes(p.id_producto)), error: null };
@@ -123,12 +123,12 @@ await caso("simulación: aplica las reglas a cada fila y no escribe nada", async
   assert.equal(escrituras(log).length, 0);
   const a = fila(r, 2);
   assert.deepEqual([a.id_producto, a.vinculo, a.costo_nuevo, a.margen, a.margen_origen, a.precio_publico_nuevo, a.precio_reventa_nuevo, a.tipo_cambio],
-    [11, "alias", 1100, 40, "actual", 2000, 1860, "AUMENTO_GENERAL"]); // 1100 × 1,265 × 1,40 = 1948 → 2000
+    [11, "alias", 1100, 35, "categoria", 1900, 1767, "AUMENTO_GENERAL"]); // margen de la categoría: 1100 × 1,265 × 1,35 = 1878 → 1900
   const b = fila(r, 3);
-  // Baja del costo base limpio (2000 → 1800): no se aplica, queda para confirmar en Productos → Costo bajó.
+  // Baja del costo base limpio (2000 → 1800): se muestra el precio que quedaría, pero no se aplica si no se tilda.
   assert.deepEqual([b.id_producto, b.estado, b.costo_anterior, b.costo_nuevo, b.precio_publico_nuevo, b.variacion_costo_pct],
-    [12, "baja", 2000, 1800, null, -10]);
-  assert.match(b.detalle, /Costo bajó/);
+    [12, "baja", 2000, 1800, 2700, -10]); // 1800 × (1 − 10% + 21%) = 1998 × 1,35 → 2700
+  assert.match(b.detalle, /tildalo/);
   const c = fila(r, 4);
   assert.deepEqual([c.id_producto, c.costo_anterior, c.margen, c.precio_publico_nuevo, c.tipo_cambio], [13, 0, 55, 600, "AUMENTO_GENERAL"]); // sin costo_base => "sin costo previo" (0); 300 × 1,21 × 1,55 = 563 → 600
   assert.deepEqual([fila(r, 5).estado, fila(r, 5).vinculo, fila(r, 5).variacion_costo_pct], ["sospechosa", "codigo_comprobante", 100]);
@@ -152,7 +152,7 @@ await caso("aplicar: precios, historiales y tipo_cambio según el check de histo
   assert.deepEqual([ins.id_producto, ins.costo_unitario, ins.precio_publico, ins.precio_reventa, ins.margen_publico], [13, 363, 600, 558, 65.29]); // precios.costo_unitario = Total Y (300 × 1,21 = 363); margen sobre el Total
   const hp = de("historial_precios", "insert").map((l) => l.datos as Record<string, unknown>);
   assert.deepEqual(hp.map((h) => [h.id_producto, h.tipo_cambio, h.precio_anterior, h.precio_nuevo]),
-    [[11, "AUMENTO_GENERAL", 1400, 2000], [13, "AUMENTO_GENERAL", null, 600]]);
+    [[11, "AUMENTO_GENERAL", 1400, 1900], [13, "AUMENTO_GENERAL", null, 600]]);
   assert.ok(hp.every((h) => ["COMPROBANTE", "MANUAL", "AUMENTO_GENERAL", "DESCUENTO"].includes(h.tipo_cambio as string)));
   const hc = de("historial_costos", "insert").map((l) => l.datos as Record<string, unknown>);
   assert.deepEqual(hc.map((h) => [h.id_producto, h.costo_anterior, h.costo_nuevo, h.origen_cambio]),
@@ -257,6 +257,57 @@ await caso("recalcular una sola fila; un código repetido en la lista no vincula
   const { sb: sb2 } = clienteFalso(responder({ conCatalogo: true, vinculos: [{ tipo: "codigo", clave: "marca", id_producto: 14 }] }));
   const r2 = await importarLista(sb2, { ...entrada, contenido: csv });
   assert.ok(r2.filas.every((f) => f.vinculo === null));
+});
+
+await caso("una baja tildada se aplica; sin tildar no cambia el precio", async () => {
+  const { sb, log } = clienteFalso(responder());
+  const r = await importarLista(sb, { ...entrada, confirmadas: [3] }, { aplicar: true });
+  validarContraEsquema(log);
+  assert.deepEqual([fila(r, 3).estado, fila(r, 3).precio_publico_nuevo], ["aplicado", 2700]);
+  assert.ok(escrituras(log).some((l) => l.nombre === "precios" && l.op === "update" && l.filtros[0][2] === 12));
+});
+
+await caso("datos de la lista del proveedor: percepciones e IVA se usan y quedan en el producto; el IVA propio y el corregido en la fila mandan", async () => {
+  const csv = "Código;Descripción;Precio;Dto\n;Cat Chow Gato 15kg;1000;0"; // mismo costo base: cambian las condiciones
+  const condiciones = { piibb_pct: 3, piva_pct: 0, iva_pct: 21, desc_pct: 5 };
+  const { sb, log } = clienteFalso(responder());
+  const r = await importarLista(sb, { ...entrada, contenido: csv, condiciones }, { aplicar: true });
+  validarContraEsquema(log);
+  assert.equal(fila(r, 2).estado, "aplicado", fila(r, 2).detalle);
+  const pu = escrituras(log).find((l) => l.nombre === "productos")!.datos as Record<string, unknown>;
+  assert.deepEqual([pu.descuento_pct, pu.percepcion_pct, pu.retencion_pct, "iva_pct" in pu], [5, 3, 0, false]);
+  const precioFila = escrituras(log).find((l) => l.nombre === "precios")!.datos as Record<string, number>;
+  assert.equal(precioFila.costo_unitario, 1190); // 1000 − 50 + 210 + 30
+  const { sb: sb2 } = clienteFalso(responder());
+  const r2 = await importarLista(sb2, { ...entrada, contenido: csv, condiciones, iva_filas: { 2: 10.5 } });
+  assert.equal(fila(r2, 2).iva_pct, 10.5);
+  const propio = [{ ...PRODUCTOS[0], iva_pct: 10.5 }];
+  const { sb: sb3 } = clienteFalso(responder({ productos: propio }));
+  const r3 = await importarLista(sb3, { ...entrada, contenido: csv, condiciones, lista_con_iva: true });
+  assert.deepEqual([fila(r3, 2).iva_pct, fila(r3, 2).costo_nuevo], [10.5, Math.round(1000 / 1.105 * 100) / 100]);
+});
+
+await caso("químico fraccionado: el envase se suma al público, solo el público redondea y la reventa va en pesos enteros", async () => {
+  const conEnvases = [...PRECIOS, ...[877, 878, 879, 880].map((id) => precio(id, 100, 0, 0))];
+  const conLitros = PRODUCTOS.map((p) => (p.id_producto === 13 ? { ...p, cantidad_fraccion: 0.25 } : p));
+  const { sb } = clienteFalso(responder({ precios: conEnvases, productos: conLitros }));
+  const r = await importarLista(sb, entrada);
+  assert.deepEqual([fila(r, 4).precio_publico_nuevo, fila(r, 4).precio_reventa_nuevo], [700, 651]); // 363 × 1,55 + 100 = 662,65 → 700; 93 % = 651
+});
+
+await caso("cargar lista (pendiente) guarda todos los vinculados y dice cuántos", async () => {
+  const { sb, log } = clienteFalso(responder());
+  const r = await importarLista(sb, entrada, { registrar: { id_lista: "Prueba20102026" } });
+  validarContraEsquema(log);
+  const filasGuardadas = escrituras(log).find((l) => l.nombre === "historial_costos_producto")!.datos as unknown[];
+  assert.equal(r.registradas, filasGuardadas.length);
+  assert.equal(r.registradas, 5); // 11, 12, 13, 14 (por código, sin alias previo: se le crea) y 17 (sin margen)
+  assert.ok(escrituras(log).some((l) => l.nombre === "alias_producto_proveedor" && (l.datos as { id_producto: number }).id_producto === 14));
+});
+
+await caso("columnas por nombre con títulos antes de la cabecera", () => {
+  const f = parsearCsv("LISTA 61\nVigente\nCódigo;Descripción;Precio\n1;A;10", ";");
+  assert.deepEqual(resolverColumnas(f, { ...MAPEO, columna_descuento: null }), { desde: 3, codigo: 0, descripcion: 1, precio: 2, descuento: -1 });
 });
 
 await caso("sin sesión de administrador: no lee ni escribe tablas", async () => {
