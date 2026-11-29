@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { usuarioActual } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 // Lee una lista de precios (foto o PDF) y devuelve su texto "descripcion;precio;codigo" para el cargador de listas.
 // No escribe nada: la simulación y el "Aplicar" siguen siendo del cargador existente.
@@ -27,8 +28,20 @@ export async function POST(req: NextRequest) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return NextResponse.json({ error: "Falta ANTHROPIC_API_KEY en el servidor." }, { status: 503 });
 
-  const form = await req.formData().catch(() => null);
-  const file = form?.get("archivo");
+  let file: File | FormDataEntryValue | null | undefined;
+  if (req.headers.get("content-type")?.includes("application/json")) {
+    // Archivo grande: ya está en listas-tmp/ del bucket privado. Se lee y se borra.
+    const path = String(((await req.json().catch(() => null)) as { path?: unknown } | null)?.path ?? "");
+    if (!/^listas-tmp\/[0-9a-f-]+\.(jpg|png|webp|pdf)$/.test(path)) return NextResponse.json({ error: "Falta el archivo" }, { status: 400 });
+    const bucket = supabaseAdmin().storage.from("comprobantes");
+    const d = await bucket.download(path);
+    if (d.error) return NextResponse.json({ error: d.error.message }, { status: 500 });
+    const ext = path.split(".").pop()!;
+    file = new File([d.data], path, { type: ext === "pdf" ? "application/pdf" : ext === "jpg" ? "image/jpeg" : `image/${ext}` });
+    await bucket.remove([path]);
+  } else {
+    file = (await req.formData().catch(() => null))?.get("archivo");
+  }
   if (!(file instanceof File)) return NextResponse.json({ error: "Falta el archivo" }, { status: 400 });
   if (file.size > MAX) return NextResponse.json({ error: "El archivo supera los 10 MB" }, { status: 413 });
   const media = MEDIA[file.type];

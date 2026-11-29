@@ -95,8 +95,10 @@ function BuscarProducto({ sugeridas, catalogo, valorActual, disabled, onElegir }
   );
 }
 
-export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial, ivaInicial, fechaInicial }: {
-  proveedor: { id_proveedor: number; razon_social: string }; onCerrar: () => void; onListo: () => void;
+export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial, ivaInicial, fechaInicial, archivoInicial }: {
+  proveedor: { id_proveedor: number; razon_social: string }; onCerrar: () => void; onListo: (resumen?: string) => void;
+  // CSV o TXT elegido en Cargar documentos: conserva las columnas guardadas del proveedor.
+  archivoInicial?: { nombre: string; contenido: string } | null;
   // Texto "descripcion;precio;codigo" leído del documento: llega cargado y listo para simular.
   textoInicial?: string;
   // Si la lectura detectó que los precios de la lista incluyen IVA.
@@ -104,11 +106,11 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
   // Fecha de la lista leída del documento (AAAA-MM-DD): con ella se arman el Nro y el IdLista.
   fechaInicial?: string | null;
 }) {
-  const [texto, setTexto] = useState(textoInicial ?? "");
+  const [texto, setTexto] = useState(textoInicial ?? archivoInicial?.contenido ?? "");
   // El costo base es neto: si la lista trae IVA incluido, el costo es precio ÷ 1,21.
   const [conIva, setConIva] = useState(ivaInicial === true);
   const [ivaLista, setIvaLista] = useState("21"); // alícuota requerida cuando la lista trae IVA incluido (Sí)
-  const [nombre, setNombre] = useState(`Lista ${proveedor.razon_social} ${hoy()}`);
+  const [nombre, setNombre] = useState(archivoInicial?.nombre || `Lista ${proveedor.razon_social} ${hoy()}`);
   const [fecha, setFecha] = useState(fechaInicial || hoy());
   const [sep, setSep] = useState(textoInicial ? ";" : "auto");
   const [cab, setCab] = useState(false);
@@ -127,6 +129,7 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
   const [ivaFilas, setIvaFilas] = useState<Record<number, number>>({}); // IVA corregido en la fila
   const [confirmadas, setConfirmadas] = useState<Set<number>>(new Set()); // bajas o saltos tildados
   const [avance, setAvance] = useState("");
+  const [formatoGuardado, setFormatoGuardado] = useState<{ separador: string; cabecera: boolean; columnas: Record<string, string> } | null>(null);
   // Ly: los OCR de las listas ya están en Drive (Proveedores/<prov>/Listas/*.pdfOcr.csv).
   const [archivosDrive, setArchivosDrive] = useState<{ id: string; nombre: string; modificado: string | null; contenido: string | null }[]>([]);
   const [avisoDrive, setAvisoDrive] = useState("");
@@ -147,6 +150,7 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
       .then((j) => {
         if (!vivo) return;
         const p = j.perfil ?? j.sugerido?.perfil;
+        if (j.perfil) setFormatoGuardado({ separador: j.perfil.separador, cabecera: j.perfil.cabecera, columnas: j.perfil.columnas });
         if (p) {
           if (typeof p.con_iva === "boolean" && ivaInicial == null) setConIva(p.con_iva);
           const t = (v: unknown) => (v == null ? "" : String(v));
@@ -174,7 +178,7 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
     try {
       const r = await fetch("/api/admin/listas/perfil", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id_proveedor: proveedor.id_proveedor, perfil: { separador: sep, cabecera: cab, columnas: col, con_iva: conIva, ...condiciones() } }),
+        body: JSON.stringify({ id_proveedor: proveedor.id_proveedor, perfil: { ...(textoInicial ? formatoGuardado ?? { separador: "auto", cabecera: false, columnas: { descripcion: "1", precio: "2", codigo: "", descuento: "" } } : { separador: sep, cabecera: cab, columnas: col }), con_iva: conIva, ...condiciones() } }),
       });
       const j = await r.json().catch(() => ({}));
       setDatosInfo(!r.ok ? `No se guardaron los datos: ${j.error ?? r.status}` : j.aviso ?? "Datos del proveedor guardados.");
@@ -250,9 +254,10 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
         setConfirmadas((c) => { const n = new Set(c); n.delete(soloFila); return n; });
       }
       if (registrar) {
-        setAviso(`Lista cargada: ${nuevo.registradas ?? 0} producto(s) guardados, sin cambiar costos ni precios.`);
+        const resumen = `Lista cargada: ${nuevo.registradas ?? 0} producto(s) guardados, sin cambiar costos ni precios.`;
+        setAviso(resumen);
         await guardarDatos();
-        onListo();
+        if (nuevo.registradas) onListo(resumen);
       }
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   }
@@ -260,9 +265,10 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
   // Aplica en tandas: se ve el avance y, si se corta, repetir no duplica (lo ya aplicado queda "sin cambio").
   async function aplicar() {
     if (!res) return;
-    const filas = res.filas.filter((f) => f.estado === "aplicar" || f.estado === "baja" || confirmadas.has(f.fila) || (f.vinculo === "manual" && !!f.id_producto)).map((f) => f.fila);
+    const filas = res.filas.filter((f) => f.estado !== "invalida" && (f.estado === "aplicar" || f.estado === "baja" || confirmadas.has(f.fila) || (f.vinculo === "manual" && !!f.id_producto))).map((f) => f.fila);
     setBusy(true); setError(null);
     const hechas: FilaLista[] = [];
+    let completo = false;
     try {
       for (let i = 0; i < filas.length; i += TANDA) {
         setAvance(`Aplicando ${i} de ${filas.length}…`);
@@ -271,11 +277,14 @@ export default function CargarLista({ proveedor, onCerrar, onListo, textoInicial
         if (j.errores.length) setAviso(j.errores.join(" · "));
       }
       await guardarDatos();
+      completo = true;
     } catch (e) {
       setError(`Se cortó después de ${hechas.length} de ${filas.length} filas: ${e instanceof Error ? e.message : String(e)}. Podés volver a aplicar: no se duplica.`);
     } finally {
       const fallas = hechas.filter((f) => f.estado === "error").length;
-      if (hechas.length) { setRes({ ...conResumen(res, hechas), estado: fallas ? "aplicado_con_errores" : "aplicado" }); onListo(); }
+      if (hechas.length) setRes({ ...conResumen(res, hechas), estado: fallas ? "aplicado_con_errores" : "aplicado" });
+      // Con errores o cortada, la pantalla queda abierta para verlos.
+      if (completo && !fallas) onListo(`Lista aplicada: ${hechas.filter((f) => f.estado === "aplicado").length} producto(s) actualizados.`);
       setConfirmadas(new Set()); setAvance(""); setBusy(false);
     }
   }

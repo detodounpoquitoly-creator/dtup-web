@@ -6,7 +6,8 @@ import BorrarBorrador from "./borrar-borrador";
 
 export const metadata = { title: "Cargar documentos | De Todo Un Poquito" };
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ tipo?: string; proveedor?: string }> }) {
+  const { tipo, proveedor } = await searchParams;
   const { rol, sb } = await usuarioActual();
   if (rol !== "administrador") redirect("/panel");
 
@@ -22,11 +23,12 @@ export default async function Page() {
       <div>
         <h1 className="text-xl font-bold">Cargar documentos</h1>
         <p className="mt-1 text-sm text-muted">
-          Sacá una foto o subí el archivo. Se guarda como borrador y lo terminás de completar en la pantalla del comprobante.
+          Un comprobante (foto o PDF) se guarda como borrador. Una lista de precios (CSV, PDF o foto) actualiza costos.
         </p>
       </div>
 
-      <CargaDocumentos proveedores={(provs ?? []) as { id_proveedor: number; razon_social: string }[]} />
+      <CargaDocumentos proveedores={(provs ?? []) as { id_proveedor: number; razon_social: string }[]}
+        tipoInicial={tipo === "lista" ? "lista" : undefined} provInicial={proveedor} />
 
       <div>
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Borradores sin terminar</h2>
