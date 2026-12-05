@@ -18,8 +18,14 @@ caso("sin descuento (0 o vacío) no inventa descuento: 1000 + IVA 21% = 1210", (
   assert.equal(totalYAlta({ costo_base: 1000, descuento_pct: "", iva_pct: 21 }), 1210);
   assert.equal(totalYAlta({ costo_base: 1000, iva_pct: 21 }), 1210);
 });
-caso("con descuento 10% e IVA 21%: 1000 − 100 + 210 = 1110", () => {
-  assert.equal(totalYAlta({ costo_base: 1000, descuento_pct: 10, iva_pct: 21 }), 1110);
+caso("con descuento 10% e IVA 21% sobre el neto: 900 + 189 = 1089", () => {
+  assert.equal(totalYAlta({ costo_base: 1000, descuento_pct: 10, iva_pct: 21 }), 1089);
+});
+caso("ejemplo de Ly (GATI 15 kg): neto 31445,10 + IVA 21% 6603,47 + PIVA 3% 943,35 = 38991,92", () => {
+  const r = calcular({ X: 31445.10, descPct: 0, ivaPct: 21, piibbPct: 0, pivaPct: 3 });
+  assert.equal(r.impIva, 6603.47);
+  assert.equal(r.impPiva, 943.35);
+  assert.equal(r.total, 38991.92);
 });
 caso("IVA 10,5 y 27 usan su alícuota", () => {
   assert.equal(totalYAlta({ costo_base: 1000, iva_pct: 10.5 }), 1105);
@@ -86,7 +92,7 @@ caso("químicos: opciones de presentación en litros", () => {
 caso("hijo fraccionado: misma definición que el padre (costo_base limpio y Total Y calculado por separado)", () => {
   const padre = { costo_base: 1000, descuento_pct: 0, iva_pct: 21, percepcion_pct: 0, retencion_pct: 0 };
   assert.deepEqual(H(padre, 10, 1), { costo_base: 100, total: 121 }); // X = 1000/10×1 (sin IVA) · Y = 100 + 21%
-  assert.deepEqual(H({ ...padre, descuento_pct: 10 }, 10, 3), { costo_base: 300, total: 333 }); // 300 − 30 (10%) + 63 (21% del costo base)
+  assert.deepEqual(H({ ...padre, descuento_pct: 10 }, 10, 3), { costo_base: 300, total: 326.7 }); // 300 − 30 (10%) = 270 + 56,70 (21% del neto)
   assert.deepEqual(H({ ...padre, iva_pct: 10.5, percepcion_pct: 3 }, 10, 1), { costo_base: 100, total: 113.5 });
   assert.deepEqual(H({ ...padre, costo_base: null }, 10, 1), { costo_base: 0, total: 0 }); // sin costo base del padre no se inventa nada
   assert.deepEqual(H(padre, 0, 1), { costo_base: 0, total: 0 }); // sin contenido tampoco
@@ -99,8 +105,8 @@ caso("escritura de costos desde pantallas: se manda el costo BASE con las condic
     { id_producto: 7, X: 800, descPct: 0, ivaPct: 0, piibbPct: 0, pivaPct: 0 }); // sin IVA: 0; descuento vacío: 0
   assert.deepEqual(cuerpoCosto(7, 1000, { descuento_pct: 10, iva_pct: 10.5, percepcion_pct: 3, retencion_pct: 1 }),
     { id_producto: 7, X: 1000, descPct: 10, ivaPct: 10.5, piibbPct: 3, pivaPct: 1 });
-  // El Total Y que calcula el servidor con ese cuerpo: 1000 − 100 + 105 + 30 + 10 = 1045
-  assert.equal(calcular({ X: 1000, descPct: 10, ivaPct: 10.5, piibbPct: 3, pivaPct: 1 }).total, 1045);
+  // El Total Y que calcula el servidor con ese cuerpo: neto 900 + 94,50 + 27 + 9 = 1030,5 (impuestos sobre el neto)
+  assert.equal(calcular({ X: 1000, descPct: 10, ivaPct: 10.5, piibbPct: 3, pivaPct: 1 }).total, 1030.5);
 });
 caso("recetas: porcentaje O cantidad del costo base del producto base (Lavandina 75 %, Lavavajillas 60 %, R2 = 0,025)", () => {
   const { costoReceta } = CC;

@@ -1,7 +1,8 @@
 // Cálculo ÚNICO de costos e importes. Ly (19/11): todas las vistas usan ESTA función.
 // Base X = SIN descuento, SIN IVA, SIN P.IIBB, SIN P.IVA.
-// ImpDesc = X·D% · ImpIva = X·I% · ImpIIBB = X·IB% · ImpPiva = X·PI%
-// Total Y = X − ImpDesc + ImpIva + ImpIIBB + ImpPiva
+// Ly (05/12): IVA y percepciones van sobre el NETO (X − descuento), como en la factura.
+// ImpDesc = X·D% · Neto = X − ImpDesc · ImpIva = Neto·I% · ImpIIBB = Neto·IB% · ImpPiva = Neto·PI%
+// Total Y = Neto + ImpIva + ImpIIBB + ImpPiva
 // Precios = redondeo hacia la centena superior de Y·(1 + margen%).
 
 export type BaseCalculo = {
@@ -28,10 +29,11 @@ const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 export function calcular(base: BaseCalculo): ResultadoCalculo {
   const X = Number(base.X) || 0;
   const impDesc = r2(X * (Number(base.descPct) || 0) / 100);
-  const impIva = r2(X * (Number(base.ivaPct) || 0) / 100);
-  const impIIBB = r2(X * (Number(base.piibbPct) || 0) / 100);
-  const impPiva = r2(X * (Number(base.pivaPct) || 0) / 100);
-  return { impDesc, impIva, impIIBB, impPiva, total: r2(X - impDesc + impIva + impIIBB + impPiva) };
+  const neto = X - impDesc;
+  const impIva = r2(neto * (Number(base.ivaPct) || 0) / 100);
+  const impIIBB = r2(neto * (Number(base.piibbPct) || 0) / 100);
+  const impPiva = r2(neto * (Number(base.pivaPct) || 0) / 100);
+  return { impDesc, impIva, impIIBB, impPiva, total: r2(neto + impIva + impIIBB + impPiva) };
 }
 
 // Total Y que se guarda en precios.costo_unitario en las altas nuevas (criterio b, igual que importar-lista).
