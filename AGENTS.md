@@ -25,6 +25,7 @@ Next 16 (App Router) + React 19 + Supabase (`dtup-petshop`). UI/español es-AR, 
 - No hay Supabase CLI linkeado: **no ejecutar DDL**. Escribir `supabase/migrations/AAAA...sql`, commitear y pedir al usuario que lo corra en el SQL Editor. El deploy suele ir antes: tolerar `42703`/`PGRST204` si falta una columna.
 - **Aplicadas por Ly (no volver a pedir)**: `20261117_efecto_costo`, `20261119_precio_auto_en_alta`, `20261119_proveedor_columnas_y_costo`, `20261119_drop_resolver_overload`, `20261119_fix_confirmacion_costos`, `20261119_costo_base_e_iva`, `20261119_quitar_trigger_precio_auto`.
 - **Aplicada y verificada (20/11)**: `20261119_v_costos_comparar_base.sql` — `v_costos_comprobante.costo_actual = coalesce(costo_base, costo_unitario)` (X, no el Total Y), conservando `descuento_pct` y el filtro `>= 5` de la vista real.
+- **Pendiente (correr en SQL Editor)**: `20261205_iva_sobre_neto.sql` — `recalcular_producto` calcula Y = X·(1−D%)·(1+I%+IB%+PI%), igual que `calcular()`.
 - **Pendiente (correr en SQL Editor)**: `20261120_recalcular_en_aprobacion.sql` — al Aprobar con "Aplica costos" y al vincular/confirmar, escribe `productos.costo_base` (X) y recalcula Total Y + precios (incluidos los hijos) con `recalcular_producto`. También recrea `v_costos_bajaron`/`v_costos_subieron` para comparar contra X (`costo_base`) y no contra Y (antes marcaban −17,4% falso por el IVA).
 - **Aplicada y verificada (27/11)**: `20261128_reglas_unicas.sql` — `regla_impacto_proveedor.accion_*` pasa a ser la única fuente de efectos (NOT NULL + CHECK); trigger `calc_imputa_cta_cte`, `signo_cta_cte_comprobante`, `corregir_impacto_comprobante` y `fijar_accion_proveedor_tipo` (una sola firma, 7 args) leen solo la regla. Sin regla = sin efecto.
 - **Aplicada y verificada (27/11)**: `20261129_aprobar_unico.sql` — crea `aprobar_comprobante(p_id, p_aprobar, p_nota, p_sin_costo)`: **única** función de Aprobar. SÍ = APROBADO + cta cte (`aplicar_cta_cte` de ese comprobante) + stock por ítem (marca `comprobante:<id>:item:<id>`, suma o resta) + costo (solo si sube o no había; las bajas vuelven en `bajas`), todo según `regla_impacto_proveedor.accion_*` y en una transacción. NO = REVISAR sin efectos. Sin la migración, la web responde 409 con la ruta.
@@ -38,8 +39,9 @@ Next 16 (App Router) + React 19 + Supabase (`dtup-petshop`). UI/español es-AR, 
 `lib/calculos-costos.ts` — X = costo **sin descuento, sin IVA, sin P.IIBB, sin P.IVA** (guardado en `productos.costo_base`; `iva_pct` default 21 editable):
 
 ```
-ImpDesc = X·D%   ImpIva = X·I%   ImpIIBB = X·IB%   ImpPiva = X·PI%
-Total Y = X − ImpDesc + ImpIva + ImpIIBB + ImpPiva
+ImpDesc = X·D%   Neto = X − ImpDesc   (Ly 05/12: impuestos sobre el neto)
+ImpIva = Neto·I%   ImpIIBB = Neto·IB%   ImpPiva = Neto·PI%
+Total Y = Neto + ImpIva + ImpIIBB + ImpPiva
 Precio  = ceil((Y·(1+margen%)) / 100) · 100     (830→900, 940→1000)
 ```
 
