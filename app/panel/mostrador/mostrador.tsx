@@ -137,9 +137,15 @@ export default function Mostrador({ medios, esAdmin }: { medios: Medio[]; esAdmi
     if (!r.ok) return setErrCaja(j.error ?? "No se pudo anular.");
     if (caja) cargar(caja.dia);
   }
-  function abrirCaja() {
+  async function abrirCaja() {
     if (caja) return cerrar();
-    setPidePin(true); setErrCaja("");
+    setErrCaja("");
+    // Primero pregunta si hay PIN fijado (sin PIN no cuenta como intento): si no hay, muestra el alta.
+    const r = await fetch("/api/mostrador/caja", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: "" }) });
+    const j = await r.json().catch(() => ({}));
+    if (j.sinPin) { setSinPin(true); return; }
+    if (r.status === 409 || r.status === 429) { setErrCaja(j.error ?? ""); return; }
+    setPidePin(true);
   }
 
   const btn = "grid place-items-center rounded-lg border border-line bg-panel text-xl font-semibold active:bg-hover hover:bg-hover select-none";

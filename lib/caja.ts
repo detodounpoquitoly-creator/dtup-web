@@ -52,6 +52,7 @@ export async function verificarPin(uid: string, pin: unknown): Promise<"ok" | "m
   if (faltaTabla(error)) return "migracion";
   if (!data?.hash) return "sin_pin";
   if (pinValido(pin) && coincide(pin, data.hash)) { errores.delete(uid); return "ok"; }
+  if (pin === "" || pin == null) return "mal"; // consulta sin PIN (¿hay PIN fijado?): no cuenta como intento
   anotarError(uid);
   return "mal";
 }
