@@ -342,6 +342,11 @@ export async function procesarComprobante(cliente: SupabaseClient, d: Comprobant
       paso("aprobar", false, `Falta correr en Supabase supabase/migrations/20261129_aprobar_unico.sql: queda CARGADO, sin efectos.`);
       return { estado: "cargado", id_comprobante: idComp, pasos };
     }
+    // Solo Ly aprueba (20261205_solo_aprobador.sql): la carga queda pendiente, no es un error.
+    if (/Solo Ly puede aprobar/.test(apr.error.message)) {
+      paso("aprobar", false, "Queda CARGADO esperando la aprobación de Ly, sin efectos.");
+      return { estado: "cargado", id_comprobante: idComp, pasos };
+    }
     paso("aprobar", false, apr.error.message);
     return { estado: "error", id_comprobante: idComp, pasos };
   }
