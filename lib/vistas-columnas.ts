@@ -187,6 +187,7 @@ export const CATALOGOS: Record<Tabla, ColumnaDef[]> = {
     { key: "cargar_documentos", label: "Cargar documentos" },
     { key: "comprobantes", label: "Comprobantes" },
     { key: "stock_rapido", label: "Stock rápido" },
+    { key: "deposito", label: "Depósito (restar fraccionado)" },
     { key: "laboratorio", label: "Laboratorio" },
     { key: "recomendaciones", label: "Recomendaciones" },
     { key: "usuarios", label: "Usuarios y permisos" },

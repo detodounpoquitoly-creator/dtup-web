@@ -29,6 +29,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     { key: "cargar_documentos", href: "/panel/cargadedocumentos", label: "Cargar documentos", icon: Camera, show: admin },
     { key: "comprobantes", href: "/panel/ingreso/comprobantes", label: "Comprobantes", icon: FileText, show: admin },
     { key: "stock_rapido", href: "/panel/stock-rapido", label: "Stock rápido", icon: PackageCheck, show: admin || permisos.includes("productos.stock") },
+    { key: "deposito", href: "/panel/deposito", label: "Depósito", icon: Boxes, show: admin || permisos.includes("productos.stock") },
     { key: "laboratorio", href: "/panel/laboratorio", label: "Laboratorio", icon: FlaskConical, show: admin },
     { key: "recomendaciones", href: "/panel/crecimiento", label: "Recomendaciones", icon: Gift, show: admin },
     { key: "usuarios", href: "/panel/usuarios", label: "Usuarios y permisos", icon: UserCog, show: admin },
