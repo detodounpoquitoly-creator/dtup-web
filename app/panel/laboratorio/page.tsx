@@ -23,6 +23,7 @@ const MENU: Item[] = [
 
 // Herramientas individuales que cargan datos en la web/base (Ly 05/12). Cada una es una pantalla propia.
 const HERRAMIENTAS: Item[] = [
+  { href: "/panel/laboratorio/cargar-comprobante", titulo: "Cargar comprobante", detalle: "Archivo o cámara, proveedor, tipo, fecha, número y efectos. Queda en borrador hasta que Ly aprueba." },
   { href: "/panel/deposito", titulo: "Depósito", detalle: "Buscar por código, voz, cámara o texto y restar stock: motivo FRACCIONADO o #PEDIDO NRO." },
 ];
 

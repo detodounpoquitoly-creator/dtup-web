@@ -44,7 +44,7 @@ function tipoInterno(t: string | null | undefined): string | null {
   return TIPOS_OK.includes(c) ? c : null;
 }
 
-export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { user, rol, sb } = await usuarioActual();
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   if (rol !== "administrador") return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -116,10 +116,12 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
   // 5) Guardar la cabecera (solo lo que se pudo leer).
   const cab: Record<string, unknown> = { subtotal, total_iva: iva, total_percepciones: perc, total_comprobante: total };
-  if (tipo) cab.tipo_comprobante = tipo;
-  if (numero) cab.numero_comprobante = numero;
-  if (fecha) cab.fecha_comprobante = fecha;
-  if (efectos) Object.assign(cab, { imputa_cta_cte: efectos.cta, imputa_stock: efectos.stock, imputa_costo: efectos.costo });
+  // ?manual=1 (herramienta Cargar comprobante): tipo, número, fecha y efectos los eligió Ly; la lectura no los pisa.
+  const manual = req.nextUrl.searchParams.get("manual") === "1";
+  if (tipo && !manual) cab.tipo_comprobante = tipo;
+  if (numero && !manual) cab.numero_comprobante = numero;
+  if (fecha && !manual) cab.fecha_comprobante = fecha;
+  if (efectos && !manual) Object.assign(cab, { imputa_cta_cte: efectos.cta, imputa_stock: efectos.stock, imputa_costo: efectos.costo });
   const up = await sb.from("comprobantes_compra").update(cab).eq("id_comprobante", idComp);
   if (up.error) {
     const dup = up.error.code === "23505";
