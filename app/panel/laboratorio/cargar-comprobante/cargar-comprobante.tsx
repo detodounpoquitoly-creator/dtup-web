@@ -26,7 +26,6 @@ export default function CargarComprobante({ proveedores, reglas }: { proveedores
   const [nota, setNota] = useState("");
   // null = sigue la regla del proveedor + tipo; true/false = elegido a mano para este comprobante.
   const [manual, setManual] = useState<Record<Clave, boolean | null>>({ cta: null, stock: null, costo: null });
-  const [confirmaDescuadre, setConfirmaDescuadre] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -37,9 +36,6 @@ export default function CargarComprobante({ proveedores, reglas }: { proveedores
     costo: !!regla && regla.accion_costo !== "sin_accion",
   };
   const tilde = (k: Clave) => manual[k] ?? deRegla[k];
-  const cambiado = (["cta", "stock", "costo"] as Clave[]).some((k) => manual[k] !== null && manual[k] !== deRegla[k]);
-  // Descuadre: cuenta y stock quedan distintos de lo que dice la regla (ej. suma mercadería sin sumar deuda).
-  const descuadre = cambiado && tilde("cta") !== tilde("stock") && (manual.cta !== null || manual.stock !== null);
 
   async function elegir(f: File | null) {
     setMsg("");
@@ -52,9 +48,9 @@ export default function CargarComprobante({ proveedores, reglas }: { proveedores
   function cambiarCabecera(fn: () => void) {
     fn();
     setManual({ cta: null, stock: null, costo: null });
-    setConfirmaDescuadre(false);
   }
 
+  // Ly (05/12): destildar Costo = no compara costos; Stock = no suma ni resta; Cuenta = no suma ni resta. Solo este comprobante.
   // Valor que se guarda en efecto_*: tildado = lo que dice la regla (o suma si no hay); destildado = sin_accion.
   function valor(k: Clave): Accion | undefined {
     if (manual[k] === null) return undefined; // sin tocar: decide la regla
@@ -67,7 +63,6 @@ export default function CargarComprobante({ proveedores, reglas }: { proveedores
     if (!file) return setMsg("Buscá el archivo o sacá la foto.");
     if (!prov) return setMsg("Elegí el proveedor.");
     if (!numero.trim()) return setMsg("Escribí el número del comprobante.");
-    if (descuadre && !confirmaDescuadre) return setMsg("Confirmá el aviso de efectos antes de guardar.");
     setBusy(true); setMsg("Subiendo…");
     try {
       let ruta: string;
@@ -101,7 +96,7 @@ export default function CargarComprobante({ proveedores, reglas }: { proveedores
 
   const efectoCasilla = (k: Clave, texto: string) => (
     <label key={k} className="flex items-center gap-2 text-sm">
-      <input type="checkbox" checked={tilde(k)} onChange={(e) => { setManual({ ...manual, [k]: e.target.checked }); setConfirmaDescuadre(false); }} />
+      <input type="checkbox" checked={tilde(k)} onChange={(e) => { setManual({ ...manual, [k]: e.target.checked }); }} />
       {texto}
     </label>
   );
@@ -145,12 +140,6 @@ export default function CargarComprobante({ proveedores, reglas }: { proveedores
         <p className="mt-2 text-xs text-muted">
           {prov ? (regla ? "Vienen de la regla de este proveedor y tipo. Lo que cambies vale solo para este comprobante." : "Sin regla para este proveedor y tipo: elegí a mano.") : "Elegí el proveedor para ver su regla."}
         </p>
-        {descuadre && (
-          <label className="mt-2 flex items-start gap-2 rounded-lg border border-fg p-2 text-sm">
-            <input type="checkbox" checked={confirmaDescuadre} onChange={(e) => setConfirmaDescuadre(e.target.checked)} className="mt-1" />
-            <span>Ojo: {tilde("stock") ? "suma mercadería sin mover la cuenta del proveedor" : "mueve la cuenta del proveedor sin mover stock"}. Confirmo que es así.</span>
-          </label>
-        )}
       </fieldset>
 
       <label className="block text-sm">Escribir
