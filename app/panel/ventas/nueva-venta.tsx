@@ -14,6 +14,9 @@ const precioDe = (p:Prod) => Number(p.precio_oferta ?? p.precio_publico ?? 0);
 // Sin acentos ni mayúsculas: "gaseosa" encuentra "Gaseosa", "cafe" encuentra "Café".
 const norm = (s:string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const cantidadNum = (s:string) => Number(s.replace(",", ".")) || 0;
+const redondo = (n:number) => Math.round(n * 100) / 100;
+const sinPrecio = (p:Prod) => !(precioDe(p) > 0);
+const esEfectivo = (m:Medio | undefined) => !!m && norm(m.nombre).includes("efectivo");
 const campo = "rounded-lg border border-line bg-panel px-3 py-2.5 text-sm outline-none focus:border-accent";
 
 export default function NuevaVenta({ productos, medios, clientes, agregarId }: { productos:Prod[]; medios:Medio[]; clientes:Cliente[]; agregarId?:number }) {
@@ -31,6 +34,10 @@ export default function NuevaVenta({ productos, medios, clientes, agregarId }: {
   const [busqCliente, setBusqCliente] = useState("");
   const [abreClientes, setAbreClientes] = useState(false);
   const [medio, setMedio] = useState<number | null>(medios[0]?.id_medio ?? null);
+  // Pago dividido: el medio principal (arriba) cubre lo que falta; los extra llevan su monto.
+  const [extras, setExtras] = useState<{ id_medio:number; monto:string }[]>([]);
+  // Con cuánto paga en efectivo, solo para calcular el vuelto (no se guarda).
+  const [pagaCon, setPagaCon] = useState("");
   const [msg, setMsg] = useState<{ok:boolean;t:string}|null>(null);
   const [enviando, setEnviando] = useState(false);
   const [ultima, setUltima] = useState<number|null>(null);
@@ -50,10 +57,22 @@ export default function NuevaVenta({ productos, medios, clientes, agregarId }: {
     return clientes.filter((c) => !t || norm(c.nombre).includes(t)).slice(0, 8);
   }, [busqCliente, clientes]);
 
-  const total = lineas.reduce((a, l) => a + precioDe(l.p) * cantidadNum(l.cantidad), 0);
+  // Igual que crear_venta: cada renglón se redondea a centavos antes de sumar (si no, el pago no coincide).
+  const total = redondo(lineas.reduce((a, l) => a + redondo(precioDe(l.p) * cantidadNum(l.cantidad)), 0));
+  const sumaExtras = extras.reduce((a, x) => a + cantidadNum(x.monto), 0);
+  const montoPrincipal = redondo(total - sumaExtras);
+  const pagos = [
+    ...(medio ? [{ id_medio: medio, monto: montoPrincipal }] : []),
+    ...extras.map((x) => ({ id_medio: x.id_medio, monto: redondo(cantidadNum(x.monto)) })),
+  ].filter((x) => x.monto !== 0);
+  const efectivo = pagos.filter((x) => esEfectivo(medios.find((m) => m.id_medio === x.id_medio))).reduce((a, x) => a + x.monto, 0);
+  const vuelto = pagaCon.trim() ? redondo(cantidadNum(pagaCon) - efectivo) : null;
+  const errorPago = montoPrincipal < 0 ? "Los otros medios superan el total." : extras.some((x) => !(cantidadNum(x.monto) > 0)) ? "Completá el monto de cada medio agregado." : "";
 
   // Agregar un producto que ya está en la venta suma 1 (escanear o elegir dos veces no duplica la línea).
   function agregar(p:Prod) {
+    // Sin precio (o en $0) no se vende: la venta saldría gratis o fallaría entera.
+    if (sinPrecio(p)) { setMsg({ ok:false, t:`${p.nombre} no tiene precio cargado. Cargalo antes de venderlo.` }); return; }
     setLineas((ls) => ls.some((l) => l.p.id_producto === p.id_producto)
       ? ls.map((l) => l.p.id_producto === p.id_producto ? { ...l, cantidad: String(cantidadNum(l.cantidad) + 1) } : l)
       : [...ls, { p, cantidad: "1" }]);
@@ -91,7 +110,7 @@ export default function NuevaVenta({ productos, medios, clientes, agregarId }: {
   }
 
   function nuevaVenta() {
-    setLineas([]); setCliente(null); setQ(""); setMsg(null); setUltima(null);
+    setLineas([]); setCliente(null); setQ(""); setMsg(null); setUltima(null); setExtras([]); setPagaCon("");
     buscarRef.current?.focus();
   }
 
@@ -100,13 +119,13 @@ export default function NuevaVenta({ productos, medios, clientes, agregarId }: {
     const items = lineas.map((l) => ({ id_producto: l.p.id_producto, cantidad: cantidadNum(l.cantidad) }));
     if (!items.length) return setMsg({ ok:false, t:"Agregá al menos un producto." });
     if (items.some((i) => !(i.cantidad > 0))) return setMsg({ ok:false, t:"Revisá las cantidades." });
+    if (errorPago) return setMsg({ ok:false, t:errorPago });
     setEnviando(true);
-    const pagos = medio ? [{ id_medio: medio, monto: Math.round(total * 100) / 100 }] : [];
     const { data, error } = await supabaseBrowser().rpc("crear_venta", { p_id_cliente: cliente?.id_cliente ?? null, p_items: items, p_pagos: pagos });
     setEnviando(false);
     if (error) return setMsg({ ok:false, t:error.message });
     setMsg({ ok:true, t:`Venta #${data} registrada.` });
-    setUltima(Number(data)); setLineas([]); setCliente(null); setResaltado(0);
+    setUltima(Number(data)); setLineas([]); setCliente(null); setResaltado(0); setExtras([]); setPagaCon("");
     router.refresh();
     buscarRef.current?.focus();
   }
@@ -138,7 +157,7 @@ export default function NuevaVenta({ productos, medios, clientes, agregarId }: {
                     </span>
                     <span className="min-w-0 flex-1 truncate">{p.nombre}{p.marca ? ` · ${p.marca}` : ""}{p.es_fraccion && <em className="ml-2 text-xs not-italic text-muted">por {p.tipo_fraccion ?? "medida"}</em>}</span>
                     <span className="shrink-0 text-right text-muted">
-                      <span className="block font-semibold text-fg">{money(precioDe(p))}</span>
+                      <span className="block font-semibold text-fg">{sinPrecio(p) ? "Sin precio" : money(precioDe(p))}</span>
                       <span className={`block text-xs ${Number(p.stock_actual) <= 0 ? "text-accent" : ""}`}>stock {Number(p.stock_actual)}</span>
                     </span>
                   </button>
@@ -215,8 +234,8 @@ export default function NuevaVenta({ productos, medios, clientes, agregarId }: {
           </div>
         </div>
 
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-muted">Medio de pago</p>
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-muted">Medio de pago{extras.length > 0 && medio ? ` · ${money(montoPrincipal)}` : ""}</p>
           <div className="grid grid-cols-2 gap-2">
             {medios.map((m) => (
               <button key={m.id_medio} aria-pressed={medio === m.id_medio} onClick={() => setMedio(m.id_medio)}
@@ -225,7 +244,40 @@ export default function NuevaVenta({ productos, medios, clientes, agregarId }: {
               </button>
             ))}
           </div>
+          {/* Pago dividido: cada medio extra lleva su monto; el de arriba cubre el resto. */}
+          {extras.map((x, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <select value={x.id_medio} aria-label="Otro medio de pago"
+                onChange={(e) => setExtras((xs) => xs.map((y, k) => k === i ? { ...y, id_medio: Number(e.target.value) } : y))}
+                className={`${campo} min-w-0 flex-1`}>
+                {medios.map((m) => <option key={m.id_medio} value={m.id_medio}>{m.nombre}</option>)}
+              </select>
+              <input inputMode="decimal" placeholder="Monto" value={x.monto} aria-label="Monto de este medio"
+                onChange={(e) => setExtras((xs) => xs.map((y, k) => k === i ? { ...y, monto: e.target.value } : y))}
+                className={`${campo} w-28 text-right`} />
+              <button aria-label="Quitar medio" onClick={() => setExtras((xs) => xs.filter((_, k) => k !== i))}
+                className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover hover:text-accent"><X size={16} /></button>
+            </div>
+          ))}
+          {medios.length > 1 && (
+            <button onClick={() => setExtras((xs) => [...xs, { id_medio: (medios.find((m) => m.id_medio !== medio) ?? medios[0]).id_medio, monto: "" }])}
+              className="text-xs text-muted underline hover:text-fg">+ Dividir el pago con otro medio</button>
+          )}
+          {errorPago && lineas.length > 0 && <p className="text-xs text-accent">{errorPago}</p>}
         </div>
+
+        {efectivo > 0 && (
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-muted" htmlFor="paga-con">Paga con (efectivo {money(efectivo)})</label>
+            <input id="paga-con" inputMode="decimal" placeholder="Ej.: 20000" value={pagaCon} onChange={(e) => setPagaCon(e.target.value)}
+              className={`${campo} w-full text-right`} />
+            {vuelto !== null && (
+              <p className={`flex items-baseline justify-between text-sm ${vuelto < 0 ? "text-accent" : ""}`}>
+                <span>{vuelto < 0 ? "Falta" : "Vuelto"}</span><span className="text-xl font-bold">{money(Math.abs(vuelto))}</span>
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="flex items-baseline justify-between border-t border-line pt-3">
           <span className="text-muted">{lineas.length} {lineas.length === 1 ? "producto" : "productos"}</span>
@@ -240,7 +292,7 @@ export default function NuevaVenta({ productos, medios, clientes, agregarId }: {
           </div>
         )}
 
-        <button onClick={confirmar} disabled={enviando || lineas.length === 0}
+        <button onClick={confirmar} disabled={enviando || lineas.length === 0 || !!errorPago}
           className="flex min-h-14 w-full items-center justify-center gap-2 rounded-lg bg-accent text-base font-semibold text-accent-fg disabled:opacity-50">
           <Plus size={18} />{enviando ? "Registrando..." : "Confirmar venta"}
         </button>
