@@ -21,6 +21,14 @@ caso("sin descuento (0 o vacío) no inventa descuento: 1000 + IVA 21% = 1210", (
 caso("con descuento 10% e IVA 21% sobre el neto: 900 + 189 = 1089", () => {
   assert.equal(totalYAlta({ costo_base: 1000, descuento_pct: 10, iva_pct: 21 }), 1089);
 });
+caso("tabla de Ly con 3 descuentos (GATI 15 kg): 39533,71 −5% −13% (sobre lista) −3% (sobre el resto) + IVA 21% + PIVA 3% = 38991,93 (Ly: ,92 por un centavo de redondeo en 32417,63)", () => {
+  const r = calcular({ X: 39533.71, descPct: 5, desc2Pct: 13, desc3Pct: 3, ivaPct: 21, piibbPct: 0, pivaPct: 3 });
+  assert.equal(r.impDesc1, 1976.69);
+  assert.equal(r.impDesc2, 5139.38);
+  assert.equal(r.impDesc3, 972.53);
+  assert.equal(r.neto, 31445.11);
+  assert.equal(r.total, 38991.93);
+});
 caso("ejemplo de Ly (GATI 15 kg): neto 31445,10 + IVA 21% 6603,47 + PIVA 3% 943,35 = 38991,92", () => {
   const r = calcular({ X: 31445.10, descPct: 0, ivaPct: 21, piibbPct: 0, pivaPct: 3 });
   assert.equal(r.impIva, 6603.47);
