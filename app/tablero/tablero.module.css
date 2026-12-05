@@ -1,0 +1,44 @@
+/* Siempre blanco, gris y negro (regla de Ly). Relieve con sombras apiladas, sin librerías 3D. */
+.pagina { min-height: 100vh; background: #ececec; color: #1a1a1a; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px 0; }
+.titulo { margin: 0; font-size: 22px; font-weight: 800; }
+.sub { margin: 2px 0 0; font-size: 13px; color: #6b6b6b; padding: 0 0 0 0; }
+.panelLink { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; background: #fafafa; color: #1a1a1a; font-size: 13px; font-weight: 600; text-decoration: none; box-shadow: 2px 2px 0 #d4d4d4, 3px 3px 0 #bdbdbd; }
+
+.escena { perspective: 1600px; display: flex; justify-content: center; padding: 48px 0 96px; overflow: hidden; }
+.tablero {
+  display: grid; grid-template-columns: repeat(2, 220px); gap: 22px; padding: 26px; border-radius: 22px; background: #e0e0e0;
+  transform: rotateX(50deg) rotateZ(-36deg); transform-style: preserve-3d;
+  box-shadow: 0 1px 0 #cfcfcf, 0 2px 0 #cbcbcb, 0 3px 0 #c7c7c7, 0 4px 0 #c3c3c3, 0 5px 0 #bfbfbf, 0 6px 0 #bbb, 0 8px 0 #b3b3b3, 0 30px 50px rgba(0,0,0,.18);
+}
+.baldosa {
+  position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 170px; padding: 16px 14px 14px 18px; border-radius: 16px; background: #fafafa; color: inherit; text-decoration: none;
+  transition: transform .18s ease, box-shadow .18s ease;
+  box-shadow: 1px 1px 0 #d4d4d4, 2px 2px 0 #d4d4d4, 3px 3px 0 #d4d4d4, 4px 4px 0 #bdbdbd, 5px 5px 0 #bdbdbd, 6px 6px 0 #bdbdbd, 10px 14px 22px rgba(0,0,0,.18);
+}
+.baldosa:hover, .baldosa:focus-visible {
+  transform: translate(-4px, -4px); outline: none;
+  box-shadow: 1px 1px 0 #d4d4d4, 2px 2px 0 #d4d4d4, 3px 3px 0 #d4d4d4, 4px 4px 0 #bdbdbd, 6px 6px 0 #bdbdbd, 8px 8px 0 #bdbdbd, 10px 10px 0 #bdbdbd, 18px 24px 30px rgba(0,0,0,.2);
+}
+.baldosa:active { transform: translate(2px, 2px); }
+.ancha { grid-column: span 2; }
+.icono {
+  flex: none; width: 58px; height: 58px; border-radius: 14px; background: #fff; display: grid; place-items: center; color: #2a2a2a;
+  box-shadow: 1px 1px 0 #ddd, 2px 2px 0 #d6d6d6, 3px 3px 0 #cfcfcf, 6px 8px 12px rgba(0,0,0,.15);
+}
+.icono svg { width: 30px; height: 30px; }
+.nombre { margin-top: auto; padding-top: 14px; font-size: 17px; font-weight: 700; line-height: 1.15; }
+.detalle { font-size: 12px; color: #6b6b6b; }
+
+/* Celular: sin inclinación (se lee mejor), baldosas en relieve en 2 columnas. */
+@media (max-width: 760px) {
+  .cabecera { padding: 16px 16px 0; }
+  .escena { perspective: none; padding: 16px 14px 40px; }
+  .tablero { transform: none; width: 100%; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px; }
+  .baldosa { min-height: 132px; padding: 14px; }
+  .nombre { font-size: 16px; }
+  .baldosa:hover { transform: none; }
+  .icono { width: 48px; height: 48px; }
+  .icono svg { width: 26px; height: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { .baldosa { transition: none; } }
