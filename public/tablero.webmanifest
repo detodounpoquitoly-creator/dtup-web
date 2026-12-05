@@ -1,0 +1,11 @@
+{
+  "name": "Tablero · De Todo Un Poquito",
+  "short_name": "Tablero",
+  "id": "/tablero",
+  "start_url": "/tablero",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ececec",
+  "theme_color": "#ececec",
+  "icons": [{ "src": "/logo.png", "sizes": "any", "type": "image/png" }]
+}
