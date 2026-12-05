@@ -21,6 +21,11 @@ const MENU: Item[] = [
   { href: "/panel/ventas", titulo: "Ventas", detalle: "Ventas, pedidos web y Drive en pestañas." },
 ];
 
+// Herramientas individuales que cargan datos en la web/base (Ly 05/12). Cada una es una pantalla propia.
+const HERRAMIENTAS: Item[] = [
+  { href: "/panel/deposito", titulo: "Depósito", detalle: "Buscar por código, voz, cámara o texto y restar stock: motivo FRACCIONADO o #PEDIDO NRO." },
+];
+
 // Vistas nuevas configurables desde el Armador.
 const VISTAS: Item[] = [
   { href: "/panel/laboratorio/vistas", titulo: "Armador de vistas", detalle: "Columnas de Producto / Ingresos / Lista / Proveedor / Tienda / Menú." },
@@ -77,6 +82,7 @@ const REDIRIGE: Item[] = [
 
 const SECCIONES: { titulo: string; items: Item[] }[] = [
   { titulo: "Menú", items: MENU },
+  { titulo: "Herramientas (cargan datos)", items: HERRAMIENTAS },
   { titulo: "Vistas nuevas (configurables)", items: VISTAS },
   { titulo: "En prueba (pueden cambiar)", items: EN_PRUEBA },
   { titulo: "Operativas vía Drive, botones o pestañas", items: VIA_DRIVE },
