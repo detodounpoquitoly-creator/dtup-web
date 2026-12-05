@@ -63,7 +63,7 @@ export default async function CajaHoy({ dia }: { dia?: string }) {
           {elegido !== hoy && <Link href={href(hoy)} className={boton}>Hoy</Link>}
         </div>
       </div>
-      {error && <p className="text-accent">{error.message}</p>}
+      {error && <p className="font-semibold text-fg">{error.message}</p>}
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="rounded-xl border border-line bg-panel p-4">
@@ -91,7 +91,7 @@ export default async function CajaHoy({ dia }: { dia?: string }) {
               <span className="block text-xs text-muted">{v.pagos.map((p) => p.medios_pago?.nombre ?? "—").join(" + ") || "Sin medio de pago"}{v.usuario_responsable ? ` · ${v.usuario_responsable}` : ""}</span>
             </span>
             <span className="font-semibold">{money(Number(v.total))}</span>
-            <Link href={`/ticket/${v.id_venta}`} target="_blank" className="underline hover:text-accent">Ticket</Link>
+            <Link href={`/ticket/${v.id_venta}`} target="_blank" className="underline hover:text-fg">Ticket</Link>
           </div>
         ))}
       </div>

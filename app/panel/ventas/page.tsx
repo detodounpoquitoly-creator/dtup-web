@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgePercent, LayoutGrid, Tag } from "lucide-react";
+import { BadgePercent, Calculator, LayoutGrid, Tag } from "lucide-react";
 import { supabaseServer, usuarioActual } from "@/lib/supabase/server";
 import { puede } from "@/lib/permisos";
 import { traerTodo } from "@/lib/supabase/todo";
@@ -53,6 +53,8 @@ export default async function Ventas({ searchParams }: { searchParams: Promise<{
         <h1 className="text-2xl font-semibold">Ventas</h1>
         {/* Ly: creación de etiquetas, catálogo y ofertas desde Ventas, con botones prolijos. */}
         <div className="flex flex-wrap gap-2">
+          {/* Ly: calculadora rápida con caja del día (con PIN). Montos sueltos, no descuenta stock. */}
+          {puede(rol, permisos, "ventas") && <Link href="/panel/mostrador" className="flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-sm font-semibold hover:bg-hover"><Calculator size={16} /> Mostrador</Link>}
           <Link href="/panel/etiquetas" className="flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-sm font-semibold hover:bg-hover"><Tag size={16} /> Etiquetas</Link>
           <Link href="/panel/catalogo" className="flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-sm font-semibold hover:bg-hover"><LayoutGrid size={16} /> Catálogo</Link>
           <Link href="/panel/ofertas" className="flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-sm font-semibold hover:bg-hover"><BadgePercent size={16} /> Ofertas</Link>
