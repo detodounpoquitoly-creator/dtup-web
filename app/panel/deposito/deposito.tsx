@@ -32,6 +32,9 @@ export default function Deposito() {
   const [buscando, setBuscando] = useState(false);
   const [elegido, setElegido] = useState<Producto | null>(null);
   const [cantidad, setCantidad] = useState("1");
+  // Motivo: FRACCIONADO (resta) o PEDIDO (pedido web vigente = solo se anota; si no es web, resta).
+  const [motivo, setMotivo] = useState<"fraccionado" | "pedido">("fraccionado");
+  const [nroPedido, setNroPedido] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [msg, setMsg] = useState("");
   const [camara, setCamara] = useState(false);
@@ -79,19 +82,31 @@ export default function Deposito() {
     if (!elegido) return;
     const n = Number(cantidad.replace(",", "."));
     if (!Number.isFinite(n) || n <= 0) { setMsg("Poné una cantidad mayor a 0."); return; }
-    if (n > elegido.stock_actual) { setMsg(`No alcanza: hay ${elegido.stock_actual}.`); return; }
+    if (motivo === "fraccionado" && n > elegido.stock_actual) { setMsg(`No alcanza: hay ${elegido.stock_actual}.`); return; }
+    const nro = nroPedido.trim();
+    if (motivo === "pedido" && !nro) { setMsg("Poné el número de pedido."); return; }
     setGuardando(true); setMsg("");
-    const r = await supabaseBrowser().rpc("restar_stock_fraccionado", {
-      p_id_producto: elegido.id_producto, p_cantidad: n, p_nota: "Depósito: fraccionado",
-    });
+    const sb = supabaseBrowser();
+    const r = motivo === "pedido"
+      ? await sb.rpc("deposito_pedido", { p_nro: nro, p_id_producto: elegido.id_producto, p_cantidad: n })
+      : await sb.rpc("restar_stock_fraccionado", { p_id_producto: elegido.id_producto, p_cantidad: n, p_nota: "Depósito: fraccionado" });
     setGuardando(false);
     if (r.error) {
-      const falta = r.error.code === "PGRST202" || /restar_stock_fraccionado/.test(r.error.message);
+      const falta = r.error.code === "PGRST202" || /restar_stock_fraccionado|deposito_pedido/.test(r.error.message);
       setMsg(falta ? "Falta correr la migración 20261205_restar_stock_fraccionado.sql en Supabase." : r.error.message);
       return;
     }
-    const nuevo = Number(r.data);
-    setMsg(`Listo: ${elegido.nombre} quedó en ${nuevo}.`);
+    let nuevo: number;
+    if (motivo === "pedido") {
+      const d = r.data as { accion: string; stock: number };
+      nuevo = Number(d.stock);
+      setMsg(d.accion === "marcado"
+        ? `Pedido web ${nro}: anotado como preparado. No se restó stock (ya lo restó el pedido).`
+        : `Pedido ${nro}: se restó ${n}. ${elegido.nombre} quedó en ${nuevo}.`);
+    } else {
+      nuevo = Number(r.data);
+      setMsg(`Listo: ${elegido.nombre} quedó en ${nuevo}.`);
+    }
     const act = { ...elegido, stock_actual: nuevo };
     setElegido(act);
     setLista((l) => l.map((x) => (x.id_producto === act.id_producto ? act : x)));
@@ -196,18 +211,29 @@ export default function Deposito() {
       )}
 
       <div className="space-y-3 rounded-lg border-2 border-fg p-4">
-        <p className="text-lg font-bold">SELECCIONAR PRODUCTO<br />RESTAR PARA FRACCIONAR</p>
+        <div className="grid grid-cols-2 gap-2">
+          {(["fraccionado", "pedido"] as const).map((m) => (
+            <button key={m} type="button" onClick={() => { setMotivo(m); setMsg(""); }}
+              className={`rounded-lg border-2 px-2 py-2 text-sm font-bold ${motivo === m ? "border-fg bg-fg text-panel" : "border-line hover:bg-hover"}`}>
+              {m === "fraccionado" ? "RESTAR PARA FRACCIONAR" : "#PEDIDO NRO."}
+            </button>
+          ))}
+        </div>
+        {motivo === "pedido" && (
+          <input value={nroPedido} onChange={(e) => setNroPedido(e.target.value)} placeholder="Número de pedido" inputMode="numeric"
+            className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-center text-base" />
+        )}
         {elegido ? (
           <>
             <p className="text-sm">{elegido.nombre} · stock actual <b>{elegido.stock_actual}</b></p>
             <div className="flex items-center gap-2">
               <label className="text-sm" htmlFor="cant">Restar</label>
               <input id="cant" inputMode="decimal" value={cantidad} onChange={(e) => setCantidad(e.target.value)} className="w-24 rounded-lg border border-line bg-panel px-3 py-2 text-center text-base" />
-              <button type="button" onClick={restar} disabled={guardando || elegido.stock_actual <= 0} className="flex-1 rounded-lg bg-fg px-3 py-2 text-sm font-bold text-panel hover:opacity-90 disabled:opacity-40">
-                {guardando ? "Restando…" : "Restar · motivo FRACCIONADO"}
+              <button type="button" onClick={restar} disabled={guardando || (motivo === "fraccionado" && elegido.stock_actual <= 0)} className="flex-1 rounded-lg bg-fg px-3 py-2 text-sm font-bold text-panel hover:opacity-90 disabled:opacity-40">
+                {guardando ? "Guardando…" : motivo === "pedido" ? "Sacar para pedido" : "Restar · motivo FRACCIONADO"}
               </button>
             </div>
-            {elegido.stock_actual <= 0 && <p className="text-sm text-muted">Sin stock: no se puede restar.</p>}
+            {motivo === "fraccionado" && elegido.stock_actual <= 0 && <p className="text-sm text-muted">Sin stock: no se puede restar.</p>}
           </>
         ) : (
           <p className="text-sm text-muted">Buscá y tocá un producto de la lista.</p>
