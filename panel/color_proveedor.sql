@@ -1,0 +1,4 @@
+-- 19/12/2026 Stock rápido: color por proveedor (como en AppSheet).
+-- Tabla public.panel_proveedor_color (id_proveedor, color, usuario, fecha); colores: amarillo, celeste, verde, rosa, naranja, violeta, gris.
+-- Función panel_proveedor_color_guardar(p_id, p_color) para absoluta/administrador/vendedor_b ('' = sin color); deja registro en auditoria.
+-- panel_vender_datos: 'proveedores' trae 'col'. Migración aplicada: panel_color_proveedor.
