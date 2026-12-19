@@ -13,3 +13,8 @@ Trabaja sobre la base real (Supabase dtup-petshop): ventas de mostrador, stock y
 - Vendedor A: solo precio público (la base lo bloquea en panel_crear_venta y no le manda precios de reventa).
 - El script del navegador va como texto JSON (JSON.stringify): ya no importan las barras invertidas.
 - sha256 worker.js: f2fc713aacaceb9e1fe5563f7c72bd477f1d441cefec454f8e4be6df89100202
+
+## 19/12 — Tarjeta de Stock rápido (captura de Ly)
+- Tarjeta: foto, Categoría y Sección debajo de la foto, nombre, precio público grande y reventa chico, "Stock" con − cantidad + (se guarda solo al rato de tocar, o al escribir), abajo fecha y hora del último cambio y quién lo hizo.
+- Las fracciones (productos con padre) no aparecen ni llevan stock; la base lo rechaza en panel_contar_stock.
+- sha256 worker.js: 9fe30d937b54bc7428e0a4c318afed0acfa5291c50c9a48afd6dfb219ed343b5
