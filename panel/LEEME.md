@@ -6,3 +6,10 @@ Trabaja sobre la base real (Supabase dtup-petshop): ventas de mostrador, stock y
 - Perfiles: tabla `public.panel_perfiles` (absoluta, administrador, vendedor_a, vendedor_b). No toca `perfiles` de la web.
 - Vendedor A: Vender y Mis ventas. Vendedor B: además Stock rápido. Administrador y Total: Vender, Ventas de todos y Stock rápido.
 - Funciones: panel_yo, panel_vender_datos, panel_crear_venta (Público/Reventa, descuenta stock), panel_ventas, panel_estado_venta (Anulada devuelve stock), panel_contar_stock.
+
+## 19/12 — Vender sobre la vista de la tienda (pedido de Ly)
+- Vender igual que la tienda: categorías al costado (mismas reglas que lib/secciones-tienda.ts), tarjetas con foto, fraccionados dentro de la tarjeta del producto padre con su botón +.
+- Botón "Venta" fijo abajo a la derecha (cantidad y total); abre la venta al costado.
+- Vendedor A: solo precio público (la base lo bloquea en panel_crear_venta y no le manda precios de reventa).
+- El script del navegador va como texto JSON (JSON.stringify): ya no importan las barras invertidas.
+- sha256 worker.js: f2fc713aacaceb9e1fe5563f7c72bd477f1d441cefec454f8e4be6df89100202
