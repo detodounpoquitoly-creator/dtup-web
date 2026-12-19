@@ -1,0 +1,4 @@
+-- 19/12/2026 Stock rápido: filtro por proveedor.
+-- panel_vender_datos suma 'pv' (proveedor del producto) y 'proveedores' (lista), solo para perfiles con Stock rápido.
+-- Proveedor = el vinculado por Ly en prueba.productos (id_producto_real -> prueba.proveedores.id_proveedor_real); si no hay, productos.id_proveedor.
+-- Migración aplicada: panel_stock_filtro_proveedor (ver Supabase).
