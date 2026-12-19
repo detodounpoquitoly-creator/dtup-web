@@ -33,3 +33,7 @@ Trabaja sobre la base real (Supabase dtup-petshop): ventas de mostrador, stock y
 - panel_estado_venta rechaza a vendedor_a; en pantalla ve el estado sin botones.
 - Stock rápido: tarjeta más chica; Sección y Categoría como desplegables (excepción pedida por Ly solo acá).
 - sha256 worker.js: 2c440d1f24b5bc402b287d3e582bbfbc5b1951dd42e055e98a942200893bc6b9
+
+## 19/12 tarde: cinco pantallas del Administrador
+- Menú del Administrador y Total: Etiquetas (de Vercel), Mostrador (caja con PIN, del tablero), Depósito (del tablero), Catálogo (de Vercel) y Asistente (de Vercel, sin el chat con IA).
+- Base: funciones panel_caja_*, panel_deposito_*, panel_catalogo_*, panel_asistente_datos y panel_escaner (archivo admin5.sql).
