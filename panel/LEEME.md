@@ -24,3 +24,7 @@ Trabaja sobre la base real (Supabase dtup-petshop): ventas de mostrador, stock y
 - Categoría cambia productos.categoria (la usa también la tienda). Sección se guarda en productos.seccion como clave (ej. perros-alimentos); el panel la usa por encima de la regla por nombre; "Automática" la borra. La tienda en uso todavía arma las secciones por el nombre.
 - Usuario del último cambio con nombre corto (perfiles.nombre).
 - sha256 worker.js: 4b273a537fb92a22fcd14f5ef34e51467d81320318c51ff6568268ff5ca09bf5
+
+## 19/12 — Menú lateral y diseño nuevo (Ly por llamada)
+- Vender, Ventas/Mis ventas y Stock rápido pasan a un menú lateral (en tablet angosta se abre con el botón Menú). Diseño más moderno, blanco/gris/negro.
+- sha256 worker.js: 93fccd65f11af11e6bf023a0f5e19c0362ec0aec30b5cff0445713f6704f9ec4
