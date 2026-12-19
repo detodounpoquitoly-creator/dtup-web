@@ -18,3 +18,9 @@ Trabaja sobre la base real (Supabase dtup-petshop): ventas de mostrador, stock y
 - Tarjeta: foto, Categoría y Sección debajo de la foto, nombre, precio público grande y reventa chico, "Stock" con − cantidad + (se guarda solo al rato de tocar, o al escribir), abajo fecha y hora del último cambio y quién lo hizo.
 - Las fracciones (productos con padre) no aparecen ni llevan stock; la base lo rechaza en panel_contar_stock.
 - sha256 worker.js: 9fe30d937b54bc7428e0a4c318afed0acfa5291c50c9a48afd6dfb219ed343b5
+
+## 19/12 — Sección y categoría con botones (Ly: "Cambiarlas con botones" + captura)
+- Abajo de cada tarjeta de Stock rápido: "Sección: … ▾" y "Categoría: … ▾"; un toque despliega botones de un toque y se guarda (panel_editar_producto, con auditoría).
+- Categoría cambia productos.categoria (la usa también la tienda). Sección se guarda en productos.seccion como clave (ej. perros-alimentos); el panel la usa por encima de la regla por nombre; "Automática" la borra. La tienda en uso todavía arma las secciones por el nombre.
+- Usuario del último cambio con nombre corto (perfiles.nombre).
+- sha256 worker.js: 4b273a537fb92a22fcd14f5ef34e51467d81320318c51ff6568268ff5ca09bf5
