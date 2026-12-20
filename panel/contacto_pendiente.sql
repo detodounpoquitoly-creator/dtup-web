@@ -1,0 +1,6 @@
+-- 20/12/2026 CRM Clientes: aviso pendiente en la base (corrección de Ly). Migración aplicada: panel_contacto_pendiente.
+-- Tabla public.panel_contacto_pendiente (id_cliente pk, tocado_at, tipo whatsapp/redes/promo/mascota, usuario): un pendiente por cliente.
+-- panel_cliente_pendiente_poner(p_id, p_tipo): crea o actualiza al tocar WhatsApp o Invitar.
+-- panel_cliente_pendientes(): borra los de más de 24 h y devuelve los vigentes (nombre, tipo, hora, quién tocó).
+-- panel_cliente_pendiente_responder(p_id, p_si): Sí = ultimo_contacto_at = hora del toque; No = solo borra. Vencido = no marca.
+-- Se borró la lógica vieja que guardaba el pendiente en la tablet (localStorage).
