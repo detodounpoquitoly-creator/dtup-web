@@ -1,0 +1,2 @@
+-- 20/12/2026 Ventana de Invitar (pedido de Ly). Migración aplicada: panel_contacto_tipos_reventa.
+-- panel_contacto_pendiente.tipo acepta también promo_rev, novedades y pedido (y panel_cliente_pendiente_poner los valida).
