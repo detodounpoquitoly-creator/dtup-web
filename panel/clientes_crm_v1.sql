@@ -1,0 +1,4 @@
+-- 20/12/2026 CRM v1 en Clientes (pedido de Ly). Migración aplicada: panel_clientes_crm_v1.
+-- clientes.ultimo_contacto_at (timestamptz, nueva). panel_clientes devuelve 'uc'.
+-- panel_cliente_contacto(p_id, p_borrar): pone ahora() al tocar WhatsApp o Invitar; p_borrar=true lo vuelve a "Nunca" (queda en auditoria).
+-- No se borró ni modificó ningún cliente existente.
