@@ -1,0 +1,4 @@
+-- 20/12/2026 Desactivar clientes (pedido de Ly). Migración aplicada: panel_clientes_desactivar.
+-- clientes: activo (default true), desactivado_at, desactivado_por. No se borra ningún cliente ni compra.
+-- panel_clientes devuelve 'ac' y 'da'. panel_cliente_activar(p_id, p_activo): solo absoluta/administrador; al reactivar limpia fecha y usuario; deja registro en auditoria.
+-- panel_crear_venta rechaza clientes desactivados; panel_cliente_pendiente_poner también.
