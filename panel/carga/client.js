@@ -41,12 +41,12 @@ function secDeClave(k){if(SKEYS.indexOf(k)<1||k==="fraccionados")return null;if(
 function calcSec(p){const pad=p.fr&&p.pa!=null?V.map[p.pa]:null;const fija=secDeClave(p.sec)||(pad?secDeClave(pad.sec):null);if(fija)return fija;
  let s=seccionesDe(p);if(pad){const sub=subFracPadre(pad.n);s=Array.from(new Set((sub?["alimentos",sub]:[]).concat(s.filter(x=>x.indexOf("alimentos")<0&&x.indexOf("accesorios")<0))))}return s}
 function recalcCont(){CONT={};V.productos.forEach(p=>{if(ESHIJO[p.id])return;CONT[""]=(CONT[""]||0)+1;if(HIJOS[p.id]||p.fr)CONT.fraccionados=(CONT.fraccionados||0)+1;SECP[p.id].forEach(s=>{CONT[s]=(CONT[s]||0)+1})})}
-function tabs(){const t=[];[["notas","Notas"],["vender","Tienda"],["stock","Stock rápido"],["mostrador","Mostrador"],["deposito","Depósito"],["comprobantes","Cargar comprobantes"],["asistente","Asistente"],["usuarios","Usuarios y permisos"]].forEach(x=>{if(puede(x[0]))t.push(x[0]==="usuarios"&&YO.pedidos>0?[x[0],x[1]+" ("+YO.pedidos+")"]:x)});return t}
+function tabs(){const t=[];[["notas","Notas"],["vender","Tienda"],["stock","Stock rápido"],["mostrador","Mostrador"],["deposito","Depósito"],["comprobantes","Cargar comprobantes"],["proveedores","Proveedores"],["asistente","Asistente"],["usuarios","Usuarios y permisos"]].forEach(x=>{if(puede(x[0]))t.push(x[0]==="usuarios"&&YO.pedidos>0?[x[0],x[1]+" ("+YO.pedidos+")"]:x)});return t}
 /* Usuarios y permisos (Ly 21/12): cada usuario ve las secciones tildadas; Total ve todo. */
 function puede(s){return !!(YO&&Array.isArray(YO.secciones)&&YO.secciones.includes(s))}
-const SECCION={vender:"vender",ventas:"tickets",mis:"tickets",catalogo:"catalogo",clientes:"clientes",stock:"stock",etiquetas:"etiquetas",mostrador:"mostrador",facturar:"mostrador",deposito:"deposito",comprobantes:"comprobantes",comprobante:"comprobantes",asistente:"asistente",usuarios:"usuarios",notas:"notas"};
+const SECCION={vender:"vender",ventas:"tickets",mis:"tickets",catalogo:"catalogo",clientes:"clientes",stock:"stock",etiquetas:"etiquetas",mostrador:"mostrador",facturar:"mostrador",deposito:"deposito",comprobantes:"comprobantes",comprobante:"comprobantes",proveedores:"proveedores",proveedor:"proveedores",asistente:"asistente",usuarios:"usuarios",notas:"notas"};
 /* Menú de la pizarra (Ly 21/12): Tickets, Catálogo y Clientes son botones de Tienda; Etiquetas es botón de Stock rápido; Facturar es botón de Mostrador; Depósito por ahora solo Total. */
-const PADRE={comprobante:"comprobantes",ventas:"vender",mis:"vender",catalogo:"vender",clientes:"vender",etiquetas:"stock",facturar:"mostrador"};
+const PADRE={comprobante:"comprobantes",proveedor:"proveedores",ventas:"vender",mis:"vender",catalogo:"vender",clientes:"vender",etiquetas:"stock",facturar:"mostrador"};
 function esAdm(){return YO&&(YO.perfil==="administrador"||YO.perfil==="absoluta")}
 async function refrescarYo(){const y=await getJ("/api/yo");if(!y||!YO||!Array.isArray(y.secciones))return;const antes=JSON.stringify([YO.secciones,YO.pedidos]);YO=y;if(antes===JSON.stringify([YO.secciones,YO.pedidos]))return;if(!puede(SECCION[vista]||vista)){document.getElementById("capa").innerHTML="";pintar();return}document.getElementById("tabs").innerHTML=tabs().map(t=>'<button type="button" class="ni'+((PADRE[vista]||vista)===t[0]?" sel":"")+'" onclick="ir(&quot;'+t[0]+'&quot;)">'+t[1]+'</button>').join("")}
 function vTickets(){return YO&&(YO.perfil==="vendedor_a"||YO.perfil==="vendedor_b")?"mis":"ventas"}
@@ -65,7 +65,7 @@ async function cargarV(){const j=await getJ("/api/vender");V=j&&j.productos?j:{p
  pintar()}
 async function cargarVentas(){const j=await getJ("/api/ventas"+(vista==="ventas"?"?todas=1":""));VS=Array.isArray(j)?j:[];pintar()}
 function navAbre(v){document.body.classList.toggle("navab",!!v)}
-function ir(v){vista=v;if(v==="notas"){NT=null;NTERR=""}else{NTE=null;NTSUB=null}try{if(location.pathname!==(v==="notas"?"/notas":"/"))history.replaceState(null,"",v==="notas"?"/notas":"/")}catch(_){}if(v==="asistente")AD=null;if(v==="catalogo")KC=null;if(v==="mostrador"||v==="facturar")CJ=null;if(v==="clientes"){KLS=null;KLMSG=""}if(v==="usuarios"){US=null;USMSG=""}if(v==="comprobantes"){CG=null;CC=null;CCID=null}ABIERTO=false;MENU=false;navAbre(0);if(v==="mis"||v==="ventas")VS=null;pintar();window.scrollTo(0,0)}
+function ir(v){vista=v;if(v==="notas"){NT=null;NTERR=""}else{NTE=null;NTSUB=null}try{if(location.pathname!==(v==="notas"?"/notas":"/"))history.replaceState(null,"",v==="notas"?"/notas":"/")}catch(_){}if(v==="asistente")AD=null;if(v==="catalogo")KC=null;if(v==="mostrador"||v==="facturar")CJ=null;if(v==="clientes"){KLS=null;KLMSG=""}if(v==="usuarios"){US=null;USMSG=""}if(v==="comprobantes"){CG=null;CC=null;CCID=null}if(v==="proveedores"){PV=null;PVID=null;PVE=null;PVMSG=""}ABIERTO=false;MENU=false;navAbre(0);if(v==="mis"||v==="ventas")VS=null;pintar();window.scrollTo(0,0)}
 function pintar(){if(!YO)return;
  document.getElementById("quien").innerHTML='<i>'+esc(String(YO.nombre||"?").charAt(0).toUpperCase())+'</i><div><b>'+esc(YO.nombre)+'</b><span>'+esc(PERF[YO.perfil]||"")+'</span></div>';
  document.getElementById("tabs").innerHTML=tabs().map(t=>'<button type="button" class="ni'+((PADRE[vista]||vista)===t[0]?" sel":"")+'" onclick="ir(&quot;'+t[0]+'&quot;)">'+t[1]+'</button>').join("");
@@ -82,6 +82,8 @@ function pintar(){if(!YO)return;
  if(vista==="notas")return pintarNotas(m);
  if(vista==="comprobantes")return pintarComp(m);
  if(vista==="comprobante")return pintarCC(m);
+ if(vista==="proveedores")return pintarProv(m);
+ if(vista==="proveedor")return pintarProvFicha(m);
  if(vista==="catalogo")return pintarCat(m);
  if(vista==="asistente")return pintarAsis(m);
  if(vista==="clientes")return pintarClientes(m);
@@ -597,7 +599,7 @@ async function cuEnviar(){if(!CU)return;const a=(document.getElementById("cu1")|
  const r=await adm("caja_pedir",{pin:a});if(!r.ok){CU.err=(r.j&&r.j.error)||"No se pudo enviar.";pintar();return}
  CU=null;CUINFO=r.j&&r.j.tipo==="recupero"?"Pedido de PIN nuevo enviado. Cuando Ly lo confirme, entrás con el PIN nuevo.":"Pedido enviado. Cuando Ly lo autorice, entrás con tu PIN.";pintar()}
 /* Pantalla Usuarios y permisos */
-let US=null,USMSG="";const SECS=[["vender","Tienda"],["notas","Notas"],["stock","Stock"],["mostrador","Mostrador"],["deposito","Depósito"],["comprobantes","Cargar comprobantes"],["asistente","Asistente"],["usuarios","Usuarios y permisos"],["etiquetas","Etiqueta"],["catalogo","Catálogo"],["tickets","Tickets"],["clientes","Clientes"]];
+let US=null,USMSG="";const SECS=[["vender","Tienda"],["notas","Notas"],["stock","Stock"],["mostrador","Mostrador"],["deposito","Depósito"],["comprobantes","Cargar comprobantes"],["proveedores","Proveedores"],["asistente","Asistente"],["usuarios","Usuarios y permisos"],["etiquetas","Etiqueta"],["catalogo","Catálogo"],["tickets","Tickets"],["clientes","Clientes"]];
 async function usCargar(){const r=await adm("usuarios_lista",{});US=r.ok&&Array.isArray(r.j)?r.j:[];if(!r.ok)USMSG=(r.j&&r.j.error)||"No se pudo traer la lista.";if(vista==="usuarios")pintar()}
 function usFecha(f){try{return new Date(f).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",timeZone:"America/Argentina/Cordoba"})}catch(_){return ""}}
 function pintarUsuarios(m){if(US===null){m.innerHTML='<p class="sub">Cargando usuarios…</p>';usCargar();return}const yoT=YO.perfil==="absoluta";

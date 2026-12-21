@@ -183,6 +183,14 @@ export default {
         asis: () => ["panel_asistente_datos", {}],
         cli_lista: () => txt(b.q || "", 60) && ["panel_clientes", { p_q: b.q || "" }],
         cli_guardar: () => (b.id == null || Number.isInteger(b.id)) && txt(b.nombre, 120) && txt(b.tel || "", 40) && txt(b.dir || "", 200) && ["publico", "reventa"].includes(b.lista) && ["panel_cliente_guardar", { p_id: b.id == null ? null : b.id, p_nombre: b.nombre, p_tel: b.tel || "", p_dir: b.dir || "", p_lista: b.lista }],
+        prov_lista: () => ["panel_proveedores_lista", {}],
+        prov_comprobantes: () => Number.isInteger(b.id) && ["panel_proveedor_comprobantes", { p_id: b.id }],
+        prov_datos: () => Number.isInteger(b.id) && txt(b.rs, 200) && txt(b.cuit || "", 15) && txt(b.tel || "", 30) && txt(b.cont || "", 120) && txt(b.mail || "", 150)
+          && ["panel_proveedor_datos_guardar", { p_id: b.id, p_rs: b.rs, p_cuit: b.cuit || "", p_tel: b.tel || "", p_cont: b.cont || "", p_mail: b.mail || "" }],
+        prov_ficha: () => Number.isInteger(b.id) && b.f && typeof b.f === "object" && !Array.isArray(b.f) && JSON.stringify(b.f).length <= 5000
+          && Object.entries(b.f).every(([k, v]) => /^(alta|lista_on|lista_fuente|lista_link|web_on|web_link|web_usuario|actualizar|recordatorio_dias|(lista|web)_(iva|piibb|piva)_(con|pct))$/.test(k)
+            && (v === null || ["string", "boolean", "number"].includes(typeof v)))
+          && ["panel_proveedor_ficha_guardar", { p_id: b.id, p_f: b.f }],
         cli_compras: () => Number.isInteger(b.id) && ["panel_cliente_compras", { p_id: b.id }],
         cli_contacto: () => Number.isInteger(b.id) && typeof b.borrar === "boolean" && ["panel_cliente_contacto", { p_id: b.id, p_borrar: b.borrar }],
         cli_pendientes: () => ["panel_cliente_pendientes", {}],
