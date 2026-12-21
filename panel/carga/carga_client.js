@@ -47,12 +47,16 @@ function cgMsg(t){CG.msg=t;cgRe()}
 function cgProvBtns(){const ws=vnorm(CG.pq).split(" ").filter(Boolean);const l=(CG.d.proveedores||[]).filter(p=>{const n=vnorm(p.razon_social);return ws.every(w=>n.indexOf(w)>=0)});return l.length?'<select class="cgsel" onchange="if(this.value)cgProv(this.value)"><option value="">Elegí el proveedor ('+l.length+')</option>'+l.map(p=>'<option value="'+Number(p.id_proveedor)+'">'+esc(p.razon_social)+'</option>').join("")+'</select>':'<span class="sub">Ningún proveedor con ese nombre.</span>'}
 function cgProvLista(){const d=document.getElementById("cgprovs");if(d)d.innerHTML=cgProvBtns()}
 function cgProv(v){CG.prov=String(v||"");CG.pq="";CG.tipoComp="";CG.ef=null;CG.conf=null;cgRe()}
-function cgEfHtml(){if(!CG.prov)return '<p class="sub">Elegí el proveedor para ver sus tipos y efectos.</p>';const tipos=cgTipos();
+function cgChks(ef,activo){/* Ly 21/12 (captura): efectos con checks Cuenta corriente / Stock / Costo */
+ return '<div class="cgchks4">'+[["cta","Cuenta corriente"],["stock","Stock"],["costo","Costo"]].map(x=>'<label class="uschk"><input type="checkbox"'+(!ef||ef[x[0]]!=="sin_accion"?" checked":"")+(activo?"":" disabled")+' onchange="cgTocar(&quot;'+x[0]+'&quot;,this.checked?1:0)">'+x[1]+'</label>').join("")+'</div>'}
+function cgEfHtml(){if(!CG.prov)return '<div class="cgef4"><p class="sub">Elegí el proveedor para ver sus tipos y efectos.</p>'+cgChks(null,false)+'</div>';const tipos=cgTipos();
  let h='<div class="opc"><button type="button" class="'+(!CG.tipoComp?"sel":"")+'" onclick="cgTipo(&quot;&quot;)">Que lo lea el sistema</button>'+tipos.map(t=>'<button type="button" class="'+(CG.tipoComp===t?"sel":"")+'" onclick="cgTipo(&quot;'+esc(t)+'&quot;)">'+esc(cgNomTipo(t))+'</button>').join("")+'</div>';
- if(!CG.tipoComp)return h+'<p class="sub">'+(tipos.length?"Si elegís el tipo, los efectos se precargan con la regla del proveedor y podés cambiar la excepción.":"Este proveedor no tiene reglas de efectos: el tipo y los efectos los toma la lectura y los ves en el comprobante.")+'</p>';
+ if(!CG.tipoComp)return h+'<div class="cgef4"><p class="sub">'+(tipos.length?"Si elegís el tipo, los efectos se precargan con la regla del proveedor y podés cambiar la excepción.":"Este proveedor no tiene reglas de efectos: el tipo y los efectos los toma la lectura y los ves en el comprobante.")+'</p>'+cgChks(null,false)+'</div>';
  const sug=cgSug(),ef=CG.ef;
- ["cta","stock","costo"].forEach(c=>{const t=CG_TXT[c],pr=ef[c]!=="sin_accion";const dirSi=pr?ef[c]:(sug&&sug[c]!=="sin_accion"?sug[c]:(c!=="costo"&&cgResta(CG.tipoComp)?"resta":"suma"));const txtSi=dirSi==="resta"?t.resta:t.suma;const dist=sug&&ef[c]!==sug[c];
-  h+='<div class="cgef"><span><b>'+t.titulo+'</b>'+(dist?' <span class="sub">(cambiado: la regla dice '+(sug[c]==="sin_accion"?t.no.toLowerCase():(sug[c]==="resta"?t.resta:t.suma).toLowerCase())+')</span>':'')+'</span><button type="button" class="'+(pr?"sel":"")+'" onclick="cgTocar(&quot;'+c+'&quot;,1)">'+txtSi+'</button><button type="button" class="'+(!pr?"sel":"")+'" onclick="cgTocar(&quot;'+c+'&quot;,0)">'+t.no+'</button></div>'});
+ h+='<div class="cgef4"><span></span>'+cgChks(ef,true)+'</div>';
+ ["cta","stock","costo"].forEach(c=>{const t=CG_TXT[c],pr=ef[c]!=="sin_accion";const dist=sug&&ef[c]!==sug[c];
+  if(pr&&c!=="costo"&&ef[c]==="resta")h+='<p class="sub">'+t.titulo+': '+t.resta.toLowerCase()+'.</p>';
+  if(dist)h+='<p class="sub">'+t.titulo+' cambiado: la regla dice '+(sug[c]==="sin_accion"?t.no.toLowerCase():(sug[c]==="resta"?t.resta:t.suma).toLowerCase())+'.</p>'});
  if(CG.conf){const c=CG.conf;h+='<div class="ok cgfila"><b>Esta '+esc(cgNomTipo(CG.tipoComp).toLowerCase())+' normalmente '+(sug[c]==="resta"?CG_TXT[c].resta:CG_TXT[c].suma).toLowerCase()+'. ¿Seguro que lo apagás?</b> <button type="button" class="neg" onclick="cgApagarSi()">Sí, apagar</button><button type="button" onclick="CG.conf=null;cgRe()">No, dejarlo</button></div>'}
  if(!cgRegla())h+='<p class="sub">Sin regla para este tipo: elegí los efectos a mano.</p>';
  if(ef.stock==="sin_accion"&&ef.costo==="sin_accion")h+='<p class="sub">Sin stock ni costo: el comprobante pide solo fecha, número y total, sin renglones.</p>';
@@ -130,6 +134,11 @@ function ccIniciar(d,msg){const c=d.comp;const items=d.items||[];
  CC.stockProd=new Map((d.productos||[]).filter(p=>p.stock_actual!=null).map(p=>[p.id_producto,Number(p.stock_actual)]));
  ccRe();
  if(c.estado==="APROBADO")cgPost("/api/carga/c/"+c.id_comprobante+"/corregir-efectos",{solo_previa:true}).then(r=>{if(!r.ok||!r.j.actual||!CC||!CC.comp||CC.comp.id_comprobante!==c.id_comprobante)return;CC.ctaCte=!!r.j.actual.ctaCte;CC.stock=!!r.j.actual.stock;CC.costo=!!r.j.actual.costo;ccRe()})}
+async function ccReleer(){const id=CCID;if(!id||CC.leyendo)return;CC.leyendo=true;ccRe();
+ const l=await cgPost("/api/carga/c/"+id+"/extraer",{mantener:true});const d=l.j||{};if(CCID!==id)return;
+ if(d.duplicado&&d.id_existente){CC.leyendo=false;CC.msg="Ese comprobante ya estaba cargado ("+(d.numero||"mismo número")+"). Podés borrar este borrador.";ccRe();return}
+ if(!l.ok){CC.leyendo=false;CC.msg="No se pudo leer el documento. Motivo: "+String(d.error||"sin respuesta").slice(0,200)+" Probá de nuevo en un rato o completalo a mano.";ccRe();return}
+ ccCargar("Documento leído: revisá los datos y los renglones.")}
 function ccRe(){const m=cgMain();if(m&&vista==="comprobante")m.innerHTML=ccHtml()}
 function pintarCC(m){m.innerHTML=ccHtml()}
 /* Derivados: los mismos cálculos que ComprobanteUnificado del tablero. */
@@ -160,7 +169,7 @@ function ccHtml(){if(!CC||CC.cargando)return '<p class="sub">Abriendo el comprob
  const s=CC,c=s.comp,d=s.d,D=ccD();
  let h=volverA("comprobantes","Cargar comprobantes")+'<div class="cgcab"><h2>'+esc(cgNomTipo(s.tipo))+' '+esc(s.numero)+'</h2><span class="cgest">'+esc(c.estado)+'</span>'+(c.cta_cte_aplicada_at?'<span class="cgest">cuenta corriente aplicada</span>':'')+'<span style="margin-left:auto"><button type="button" onclick="ccBorrarAbrir()">Borrar</button></span></div>';
  if(D.conEf)h+='<div class="ok">Podés editarlo igual. Al guardar, si cambia el total, proveedor, tipo o número se ajusta la deuda; si cambia una cantidad que ya ingresó stock, se ajusta la diferencia. '+(D.aprobado?"Los efectos ya aplicados (cuenta, stock y costo) se cambian con el botón «Corregir efectos» de la barra de abajo: la vista previa muestra qué cambia y el motivo queda en la auditoría. ":"Los efectos (cuenta, stock y costo) arrancan con la regla del proveedor y se pueden cambiar acá abajo, antes de aplicar. ")+'Los costos de los productos no se modifican solos.</div>';
- if(D.esBorrador)h+='<div class="ok">Borrador: '+(D.faltaNumero||D.faltaTotal?"completá "+[D.faltaNumero&&"el número",D.faltaTotal&&"el total"].filter(Boolean).join(" y "):"confirmá los datos y aplicá los efectos")+'.'+(s.filas.length===0?" Después agregá los renglones.":"")+(D.soloStock?" No imputa a cuenta corriente: no hace falta el total.":"")+'</div>';
+ if(D.esBorrador)h+='<div class="ok">Borrador: '+(D.faltaNumero||D.faltaTotal?"completá "+[D.faltaNumero&&"el número",D.faltaTotal&&"el total"].filter(Boolean).join(" y "):"confirmá los datos y aplicá los efectos")+'.'+(s.filas.length===0?" Después agregá los renglones."+(d.imagenUrl?' <button type="button" onclick="ccReleer()"'+(CC.leyendo?" disabled":"")+'>'+(CC.leyendo?"Leyendo… (puede tardar)":"Leer el documento")+'</button>':""):"")+(D.soloStock?" No imputa a cuenta corriente: no hace falta el total.":"")+'</div>';
  const provSel=(d.proveedores||[]).find(p=>p.id_proveedor===s.idProveedor);
  h+='<div class="ecard cggrid">';
  h+='<div class="cglab cgw2">Proveedor *<button type="button" class="cgcampo" onclick="ccProvAbrir()">'+esc(provSel?provSel.razon_social:d.proveedor)+'</button></div>';
