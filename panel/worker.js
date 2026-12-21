@@ -358,7 +358,7 @@ async function mandarPush(env, sub, datos) {
   return fetch(sub.endpoint, { method: "POST", headers: { Authorization: "vapid t=" + (await jwtVapid(env, u.origin)) + ", k=" + env.VAPID_PUBLICA, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "high" }, body: cuerpo });
 }
 async function rpcAnon(env, fn, args) {
-  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: env.SUPABASE_KEY, Authorization: `Bearer ${env.SUPABASE_KEY}`, "content-type": "application/json" }, body: JSON.stringify(args) });
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: env.SUPABASE_KEY, "content-type": "application/json" }, body: JSON.stringify(args) });
   if (!r.ok) throw new Error(fn + " " + r.status + " " + (await r.text()).slice(0, 200));
   return r.json();
 }
