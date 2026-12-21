@@ -25,19 +25,19 @@ function cgRegla(){return cgReglas().find(r=>r.tipo_comprobante===CG.tipoComp)||
 function cgSug(){if(!CG.tipoComp)return null;const r=cgRegla();return {cta:cgAcc(r&&r.accion_cta_cte),stock:cgAcc(r&&r.accion_stock),costo:r&&r.accion_costo==="suma"?"suma":"sin_accion"}}
 function cgProvNom(id){const p=CG.d&&(CG.d.proveedores||[]).find(x=>String(x.id_proveedor)===String(id));return p?p.razon_social:"—"}
 function cgHtml(){if(!CG.d)return '<p class="sub">Abriendo la carga…</p>';if(CG.d.error)return '<h2>Cargar comprobantes</h2><div class="ok">'+esc(CG.d.error)+'</div>';
- let h='<h2>Cargar comprobantes</h2><p class="sub">Sacá una foto o elegí el archivo. Se guarda como borrador y lo terminás de completar en la pantalla del comprobante.</p>';
- h+='<div class="ecard cgsec"><p class="cgpaso">1 · Tipo de documento</p><div class="cgg2"><button type="button" class="cgtipo sel">Comprobante<span>Va a Ingresos</span></button><button type="button" class="cgtipo" onclick="cgMsg(&quot;La lista de precios se suma en la próxima etapa: por ahora cargala desde el tablero.&quot;)">Lista de precios<span>Próxima etapa</span></button></div></div>';
+ let h='<h2>Cargar comprobantes</h2><p class="sub">Sacá una foto o elegí el archivo, elegí el proveedor y tocá Continuar. Queda guardado como borrador y lo completás después desde Borradores sin terminar.</p>';
+ h+='<div class="ecard cgsec"><p class="cgpaso">1 · Tipo de documento</p><div class="cgg2"><button type="button" class="cgtipo sel">Comprobante<span>Va a Ingresos</span></button></div></div>';
  h+='<div class="ecard cgsec"><p class="cgpaso">2 · Foto o archivo</p><div class="cgg2"><button type="button" class="cgop" onclick="camAbrir()"><b>Abrir cámara</b><span>Sacar la foto ahora</span></button><label class="cgop"><b>Buscar archivo</b><span>PDF o foto guardada</span><input id="cgfile" type="file" accept="image/*,application/pdf" style="display:none" onchange="cgElegirInput(this)"></label></div>';
  if(CG.file)h+='<div class="opc cgfila"><span class="cgnom">'+esc(CG.file.name)+' ('+(CG.file.type.indexOf("image/")===0?"foto":"archivo")+', '+(CG.file.size/1048576).toFixed(1)+' MB)</span><button type="button" onclick="cgElegir(null)">Descartar</button></div>';
  if(CG.ya)h+='<div class="ok cgfila"><span>Este archivo ya se cargó como <b>'+esc(CG.ya.numero_comprobante)+'</b> ('+esc(CG.ya.estado)+').</span> <button type="button" class="neg" onclick="ccAbrir('+Number(CG.ya.id_comprobante)+')">Abrir ese comprobante</button></div>';
- if(CG.prev)h+='<div class="cgprev"><img src="'+esc(CG.prev)+'" alt="Vista previa"></div>';
  h+='</div>';
+ if(CG.prev)h+='<div class="ecard cgsec"><p class="cgpaso">Documento</p><div class="cgprev"><img src="'+esc(CG.prev)+'" alt="Vista previa"></div></div>';
  h+='<div class="ecard cgsec"><p class="cgpaso">3 · Proveedor</p>';
  if(CG.prov)h+='<div class="opc cgfila"><b class="cgnom">'+esc(cgProvNom(CG.prov))+'</b><button type="button" onclick="cgProv(&quot;&quot;)">Cambiar</button></div>';
- else h+='<input id="cgpq" placeholder="Buscar proveedor…" value="'+esc(CG.pq)+'" oninput="CG.pq=this.value;cgProvLista()"><div id="cgprovs">'+cgProvBtns()+'</div><p class="sub">Se puede elegir después, pero hace falta para crear el borrador.</p>';
+ else h+='<input id="cgpq" placeholder="Buscar proveedor…" value="'+esc(CG.pq)+'" oninput="CG.pq=this.value;cgProvLista()"><div id="cgprovs">'+cgProvBtns()+'</div><p class="sub">Obligatorio para continuar.</p>';
  h+='</div>';
  h+='<div class="ecard cgsec"><p class="cgpaso">4 · Tipo y efectos</p>'+cgEfHtml()+'</div>';
- h+='<div class="opc cgfila"><button type="button" class="neg cgbig" onclick="cgContinuar()"'+(CG.busy?" disabled":"")+'>'+(CG.busy?"Subiendo…":"Continuar")+'</button><span class="sub">Crea el borrador y abre el comprobante para completarlo.</span></div>';
+ h+='<div class="opc cgfila"><button type="button" class="neg cgbig" onclick="cgContinuar()"'+(CG.busy?" disabled":"")+'>'+(CG.busy?"Subiendo…":"Continuar")+'</button><span class="sub">Guarda el borrador y queda listo para cargar el próximo. Los efectos no son obligatorios: si no los tocás, quedan los guardados para ese proveedor.</span></div>';
  if(CG.msg)h+='<div class="ok" role="status">'+esc(CG.msg)+'</div>';
  const bs=CG.d.borradores||[];
  h+='<div class="ecard cgsec"><p class="cgpaso">Borradores sin terminar</p>'+(bs.length?bs.map(b=>'<div class="vrow"><span class="cgnom">'+esc(cgProvNom(b.id_proveedor))+' · '+esc(b.fecha_comprobante)+' · '+esc(b.numero_comprobante)+'</span><span class="opc"><button type="button" onclick="ccAbrir('+Number(b.id_comprobante)+')">Abrir</button><button type="button" onclick="cgBorrarB('+Number(b.id_comprobante)+')">Borrar</button></span></div>'+(CG.borr===b.id_comprobante?'<div class="ok cgfila"><span>¿Borrar el borrador '+esc(b.numero_comprobante)+'? Se borra el comprobante y la imagen. El archivo original en Drive NO se toca.</span> <button type="button" class="neg" onclick="cgBorrarSi('+Number(b.id_comprobante)+')">Sí, borrar</button><button type="button" onclick="CG.borr=null;cgRe()">No</button></div>':'')).join(""):'<p class="sub">No hay borradores.</p>')+'</div>';
@@ -69,12 +69,17 @@ function cgElegirInput(inp){const f=inp.files&&inp.files[0];inp.value="";cgElegi
 async function cgElegir(orig){CG.msg="";CG.ya=null;const hash=orig?await cgHashDe(orig):null;CG.hash=hash;const f=orig?await cgAchicar(orig):null;CG.file=f;if(CG.prev)URL.revokeObjectURL(CG.prev);CG.prev=f&&f.type.startsWith("image/")?URL.createObjectURL(f):null;cgRe();if(!hash)return;
  const r=await cgJ("/api/carga/duplicado?hash="+hash);if(r.ok&&r.j.existe&&r.j.comprobante){CG.ya=r.j.comprobante;cgRe()}}
 async function cgContinuar(){if(!CG.prov)return cgMsg("Elegí el proveedor.");if(!CG.file)return cgMsg("Sacá la foto o elegí el archivo.");
- if(CG.ya){CG.msg="Ese archivo ya se cargó como "+CG.ya.numero_comprobante+" ("+CG.ya.estado+"). Lo abrimos.";const id=CG.ya.id_comprobante;ccAbrir(id);return}
+ if(CG.ya)return cgMsg("Ese archivo ya se cargó como "+CG.ya.numero_comprobante+" ("+CG.ya.estado+"). Podés abrirlo con el botón de arriba.");
  CG.busy=true;CG.msg="";cgRe();
  try{const fd=new FormData();fd.append("archivo",CG.file);const up=await cgJ("/api/carga/subir",{method:"POST",body:fd});if(!up.ok){CG.msg=up.j.error||"No se pudo subir el archivo";return}
   const hash=CG.hash||await cgHashDe(CG.file);const el=CG.tipoComp&&CG.ef?{tipo_comprobante:CG.tipoComp,efectos:CG.ef}:{};
   const r=await cgPost("/api/carga/borrador",Object.assign({id_proveedor:Number(CG.prov),imagen_path:up.j.path},hash?{hash_archivo:hash}:{},el));if(!r.ok){CG.msg=r.j.error||"No se pudo crear el borrador";return}
-  await cgLeerYAbrir(r.j.id_comprobante)}finally{CG.busy=false;if(vista==="comprobantes")cgRe()}}
+  /* Ly 21/12: Continuar guarda el borrador y NO abre el comprobante; la lectura sigue sola y se completa después. */
+  const id=r.j.id_comprobante,nom=cgProvNom(CG.prov),manten=!!CG.tipoComp,d=CG.d;cgLeerFondo(id,manten);
+  if(CG.prev)URL.revokeObjectURL(CG.prev);CG=cgNuevo();CG.d=d;CG.msg="Borrador guardado ("+nom+"). Se está leyendo el documento; lo completás desde Borradores sin terminar.";cgCargarDe()}finally{if(CG){CG.busy=false;if(vista==="comprobantes")cgRe()}}}
+async function cgCargarDe(){const r=await cgJ("/api/carga/datos");if(CG&&r.ok){CG.d=r.j;if(vista==="comprobantes")cgRe()}}
+function cgLeerFondo(id,manten){fetch("/api/carga/c/"+id+"/extraer",{method:"POST",credentials:"same-origin",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({mantener:manten})})
+ .then(r=>r.json().catch(()=>({}))).then(async d=>{if(d&&d.duplicado&&d.id_existente){await cgPost("/api/carga/c/"+id+"/borrar-borrador",{});if(CG){CG.msg="Ese comprobante ya estaba cargado ("+(d.numero||"mismo número")+"): el borrador nuevo se borró.";if(vista==="comprobantes")cgRe()}}cgCargarDe()}).catch(()=>{})}
 async function cgLeerYAbrir(id){CG.msg="Leyendo el documento… (puede tardar un poco)";cgRe();
  const l=await cgPost("/api/carga/c/"+id+"/extraer",{mantener:!!CG.tipoComp});const d=l.j||{};
  if(l.ok&&d.documento==="lista"){CG.msg="El documento es una lista de precios: usá el tipo \u201cLista de precios\u201d.";return}
