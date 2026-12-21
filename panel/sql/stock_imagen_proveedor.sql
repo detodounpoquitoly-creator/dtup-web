@@ -1,0 +1,1 @@
+-- aplicada como migración panel_stock_imagen_proveedor (21/12): panel_producto_imagen, panel_producto_proveedor, política storage "productos panel sube" (carpeta panel/, casilla Stock).
