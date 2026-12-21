@@ -183,7 +183,7 @@ async function conGemini(media: string, b64: string): Promise<RespuestaLector | 
     const texto = (cuerpo as { texto?: unknown } | null)?.texto;
     if (r.ok && typeof texto === "string" && texto) return { texto };
     motivo = `Gemini respondió ${r.status}${detalleError(cuerpo) ? `: ${detalleError(cuerpo)}` : ""}`;
-    if (r.status < 500 || intento === 2) break;
+    if (r.status !== 546 || intento === 2) break; // 503 ya reintentó la función: no se espera dos veces
   }
   return { error: motivo || "Gemini no devolvió texto" };
 }
