@@ -17,7 +17,7 @@ function pvLista(){const d=document.getElementById("pvl");if(!d)return;const q=n
 function pvAbrir(id){const p=pvDe(id);if(!p)return;PVID=id;PVMSG="";PVCOMP=null;PVVER=false;
  const f=Object.assign({lista_on:false,lista_fuente:"link",lista_link:null,web_on:false,web_link:null,web_usuario:null,actualizar:false,recordatorio_dias:null,alta:null},p.f||{});
  PV_IMP.forEach(x=>["lista","web"].forEach(b=>{if(f[b+"_"+x[0]+"_con"]==null)f[b+"_"+x[0]+"_con"]=false;if(f[b+"_"+x[0]+"_pct"]===undefined)f[b+"_"+x[0]+"_pct"]=null}));
- PVE={rs:p.rs||"",cuit:p.cuit||"",tel:p.tel||"",cont:p.cont||"",mail:p.mail||"",f:f};vista="proveedor";pintar();window.scrollTo(0,0)}
+ PVE={rs:p.rs||"",cuit:p.cuit||"",tel:p.tel||"",cont:p.cont||"",mail:p.mail||"",f:f};PVP=null;PVPQ="";PVPRES=null;PVPQUI=null;PVPMOV=null;PVPMSG="";vista="proveedor";pintar();window.scrollTo(0,0);pvpCargar()}
 function pvSet(k,v){if(!PVE)return;PVE.f[k]=v;pvRe()}
 function pvDato(k,v){if(PVE)PVE[k]=v}
 function pvTxt(k,v){if(PVE)PVE.f[k]=v}
@@ -44,7 +44,7 @@ function pintarProvFicha(m){const p=pvDe(PVID);if(!p||!PVE){vista="proveedores";
  let h=volverA("proveedores","Proveedores")+'<div class="cbar"><div><h2>Proveedor · '+esc(p.n)+'</h2></div></div>'+(PVMSG?'<div class="ok" role="status">'+esc(PVMSG)+'</div>':'');
  h+='<div class="ecard pvsec"><p class="cgpaso">Datos</p><div class="cggrid">'+inp("rs","Razón social")+inp("cuit","CUIT",' inputmode="numeric" maxlength="15"')+inp("tel","Teléfono",' maxlength="30"')+inp("cont","Contacto")+inp("mail","Email",' type="email"')+
   '<label class="cglab">Alta<input type="date" value="'+esc(f.alta||"")+'" onchange="pvTxt(&quot;alta&quot;,this.value||null)"></label></div></div>';
- h+=pvBloque("lista")+pvBloque("web");
+ h+=pvBloque("lista")+pvBloque("web");h+=pvpCardHtml();
  h+='<div class="ecard pvsec"><div class="pvcab"><p class="cgpaso">Botón Actualizar</p><span class="opc">'+pvBtn(!f.actualizar,"Off","pvSet(&quot;actualizar&quot;,false)")+pvBtn(!!f.actualizar,"On","pvSet(&quot;actualizar&quot;,true)")+'</span></div>'+
   '<label class="pvpct">Repetición de recordatorio: cada <input inputmode="numeric" maxlength="3" value="'+esc(f.recordatorio_dias==null?"":f.recordatorio_dias)+'" oninput="pvTxt(&quot;recordatorio_dias&quot;,this.value.trim()===&quot;&quot;?null:Number(this.value))"> días</label></div>';
  h+='<div class="pvguardar"><button type="button" class="neg"'+(PVBUSY?" disabled":"")+' onclick="pvGuardar()">'+(PVBUSY?"Guardando…":"Guardar cambios")+'</button>'+(f.modificado_at?'<span class="sub">Última modificación: '+esc(fAR(f.modificado_at))+(f.modificado_por?' · '+esc(f.modificado_por):'')+'</span>':'')+'</div>';
@@ -69,3 +69,49 @@ async function pvGuardar(){if(!PVE||PVBUSY)return;const e=PVE,f=e.f,id=PVID;
   const p=pvDe(id);if(p){const eraRs=p.n===p.rs;Object.assign(p,{rs:e.rs.trim(),cuit:e.cuit.trim()||null,tel:e.tel.trim()||null,cont:e.cont.trim()||null,mail:e.mail.trim()||null,f:b.j});if(eraRs)p.n=e.rs.trim()}
   PVE.f=Object.assign({},PVE.f,b.j);PVMSG="Ficha guardada."}
  finally{PVBUSY=false;if(vista==="proveedor")pvRe()}}
+/* ===== Productos del proveedor (Ly 21/12, captura "Lista y productos" de la prueba) =====
+   Mismos datos y cuenta que la prueba: Neto = Costo − Desc01 − Desc02 − PPago (uno sobre otro);
+   Final = Neto + Iva + Piibb + Piva sobre el neto; si el producto no tiene impuesto propio usa el de la ficha
+   (si la ficha dice "Con", ya viene incluido y no se suma). Quitar saca el producto de la lista de este proveedor, no lo borra. */
+let PVP=null,PVPQ="",PVPRES=null,PVPQUI=null,PVPMOV=null,PVPMSG="",PVPT=0;
+const PVP_C=[["d1","descuento_pct","Desc01"],["d2","descuento2_pct","Desc02"],["pp","pronto_pago_pct","PPago"],["iva","iva_pct","Iva"],["piibb","percepcion_pct","Piibb"],["piva","retencion_pct","Piva"]];
+function pvNum(v){return v==null||v===""?null:Number(v)}
+function pvCalc(x){const c=pvNum(x.c);if(c==null||!Number.isFinite(c))return null;let f=1;["d1","d2","pp"].forEach(k=>{const v=pvNum(x[k]);if(v!=null)f*=1-v/100});
+ const F=PVE?PVE.f:{},B=F.lista_on?"lista":(F.web_on?"web":null),n=c*f;let t=0;
+ ["iva","piibb","piva"].forEach(k=>{let v=pvNum(x[k]);if(v==null&&B&&!F[B+"_"+k+"_con"])v=pvNum(F[B+"_"+k+"_pct"]);if(v!=null)t+=n*v/100});return {n,fin:n+t}}
+function pvM(v){return v==null?"":Number(v).toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2})}
+async function pvpCargar(){const id=PVID;PVP={cargando:true};const r=await adm("prov_productos",{id:id});if(PVID!==id)return;PVP=r.ok&&r.j&&Array.isArray(r.j.items)?r.j:{items:[],lista:null,error:(r.j&&r.j.error)||"No se pudieron traer los productos."};pvpRe()}
+function pvpCardHtml(){return '<div class="ecard pvsec"><div class="pvcab"><p class="cgpaso">Lista y productos'+(PVP&&PVP.items?' ('+PVP.items.length+')':'')+'</p></div><div id="pvprods">'+pvpHtml()+'</div></div>'}
+function pvpRe(){const d=document.getElementById("pvprods");if(d&&vista==="proveedor")d.innerHTML=pvpHtml()}
+function pvpHtml(){if(!PVP||PVP.cargando)return '<p class="sub">Cargando productos…</p>';
+ const F=PVE?PVE.f:{},B=F.lista_on?"lista":(F.web_on?"web":null);
+ const imp=B?PV_IMP.map(x=>x[1]+" "+(F[B+"_"+x[0]+"_con"]?"incluido":(F[B+"_"+x[0]+"_pct"]==null?"—":"+"+String(F[B+"_"+x[0]+"_pct"]).replace(".",",")+"%"))).join(" · "):"sin Lista ni Web en la ficha";
+ let h=(PVP.error?'<div class="ok">'+esc(PVP.error)+'</div>':'')+(PVPMSG?'<div class="ok" role="status">'+esc(PVPMSG)+'</div>':'')+
+  '<div class="pvcta"><span><b>'+esc(PVP.lista?PVP.lista.n:"Sin lista cargada")+'</b></span><span>'+esc(imp)+'</span></div>'+
+  '<p class="sub">Neto = Costo − Desc01 − Desc02 − PPago (uno sobre otro). Final = Neto + Iva + Piibb + Piva sobre el neto. Si el producto no tiene impuesto propio, usa el de la ficha.</p>';
+ h+='<div class="pvag"><input id="pvpq" type="search" placeholder="Agregar producto: buscá por nombre o código…" value="'+esc(PVPQ)+'" oninput="pvpBuscar(this.value)"><div id="pvpres">'+pvpResHtml()+'</div></div>';
+ const its=PVP.items||[];if(!its.length)return h+'<p class="cvacio">Este proveedor no tiene productos en su lista.</p>';
+ h+='<div class="kltab pvtab" style="overflow:auto;margin-top:10px"><table><thead><tr><th>Producto</th><th class="n">Costo</th>'+PVP_C.map(c=>'<th>'+c[2]+'</th>').join("")+'<th class="n">Neto</th><th class="n">Final</th><th></th></tr></thead><tbody>'+its.map(pvpFila).join("")+'</tbody></table></div>';
+ return h}
+function pvpFila(x){const r=pvCalc(x),id=Number(x.id);
+ if(PVPQUI===id)return '<tr><td colspan="11"><div class="ok cgfila"><span>¿Quitar <b>'+esc(x.n)+'</b> de la lista de este proveedor? El producto no se borra: queda sin proveedor.</span> <button type="button" class="neg" onclick="pvpQuitarSi('+id+')">Sí, quitar</button><button type="button" onclick="PVPQUI=null;pvpRe()">No</button></div></td></tr>';
+ return '<tr id="pvpf'+id+'"><td><b>'+esc(x.n)+'</b>'+(x.e&&x.e!=="ACTIVO"?' <span class="sub">('+esc(String(x.e).toLowerCase())+')</span>':'')+'</td><td class="n">'+(x.c==null?'<span class="sub">—</span>':pvM(x.c))+'</td>'+
+  PVP_C.map(c=>'<td><input class="pvin" inputmode="decimal"'+(x.pr?'':' disabled title="Sin costo de lista cargado"')+' value="'+esc(x[c[0]]==null?"":String(x[c[0]]).replace(".",","))+'" onchange="pvpPct('+id+',&quot;'+c[0]+'&quot;,this)"></td>').join("")+
+  '<td class="n" id="pvpn'+id+'">'+(r?pvM(r.n):"")+'</td><td class="n" id="pvpt'+id+'"><b>'+(r?pvM(r.fin):"")+'</b></td><td><button type="button" onclick="PVPQUI='+id+';pvpRe()">Quitar</button></td></tr>'}
+async function pvpPct(id,k,el){const x=(PVP.items||[]).find(p=>p.id===id);const c=PVP_C.find(z=>z[0]===k);if(!x||!c)return;
+ const t=String(el.value).replace(",",".").trim(),v=t===""?null:Number(t);
+ if(v!=null&&!(Number.isFinite(v)&&v>=0&&v<=100)){el.value=x[k]==null?"":String(x[k]).replace(".",",");PVPMSG="El porcentaje va de 0 a 100.";return pvpRe()}
+ el.disabled=true;const r=await adm("prov_pct",{prov:PVID,id:id,campo:c[1],valor:v});el.disabled=false;
+ if(!r.ok){el.value=x[k]==null?"":String(x[k]).replace(".",",");PVPMSG=(r.j&&r.j.error)||"No se guardó el porcentaje.";return pvpRe()}
+ x[k]=v;const res=pvCalc(x),n=document.getElementById("pvpn"+id),f=document.getElementById("pvpt"+id);if(n)n.innerHTML=res?pvM(res.n):"";if(f)f.innerHTML="<b>"+(res?pvM(res.fin):"")+"</b>"}
+async function pvpQuitarSi(id){const x=(PVP.items||[]).find(p=>p.id===id);const r=await adm("prov_quitar",{prov:PVID,id:id});PVPQUI=null;
+ if(r.ok){PVP.items=PVP.items.filter(p=>p.id!==id);PVPMSG="Quitado de la lista: "+(x?x.n:"producto")+". El producto sigue en el sistema, sin proveedor."}else PVPMSG=(r.j&&r.j.error)||"No se pudo quitar.";pvRe()}
+function pvpBuscar(q){PVPQ=q;PVPMOV=null;clearTimeout(PVPT);if(String(q).trim().length<2){PVPRES=null;const d=document.getElementById("pvpres");if(d)d.innerHTML="";return}
+ PVPT=setTimeout(async()=>{const qq=PVPQ;const r=await adm("prov_buscar",{q:qq});if(qq!==PVPQ)return;PVPRES=r.ok&&Array.isArray(r.j)?r.j:[];const d=document.getElementById("pvpres");if(d)d.innerHTML=pvpResHtml()},300)}
+function pvpResHtml(){if(!PVPRES)return "";if(!PVPRES.length)return '<p class="sub">No hay productos con ese nombre.</p>';const yo=pvDe(PVID),en=new Set((PVP&&PVP.items||[]).map(p=>p.id));
+ return PVPRES.map(p=>{const id=Number(p.id);if(PVPMOV===id)return '<div class="ok cgfila"><span><b>'+esc(p.n)+'</b> está en la lista de '+esc(p.pv)+'. ¿Pasarlo a '+esc(yo?yo.n:"este proveedor")+'?</span> <button type="button" class="neg" onclick="pvpAgregarSi('+id+')">Sí, pasarlo</button><button type="button" onclick="PVPMOV=null;pvpResRe()">No</button></div>';
+  return '<div class="vrow"><span class="cgnom">'+esc(p.n)+(p.e&&p.e!=="ACTIVO"?' <span class="sub">('+esc(String(p.e).toLowerCase())+')</span>':'')+'<span class="sub"> '+esc(p.pv?"Proveedor: "+p.pv:"Sin proveedor")+'</span></span><span class="opc">'+(en.has(id)?'<span class="sub">Ya está en la lista</span>':'<button type="button" onclick="'+(p.pv?'PVPMOV='+id+';pvpResRe()':'pvpAgregarSi('+id+')')+'">Agregar</button>')+'</span></div>'}).join("")}
+function pvpResRe(){const d=document.getElementById("pvpres");if(d)d.innerHTML=pvpResHtml()}
+async function pvpAgregarSi(id){const r=await adm("prov_agregar",{prov:PVID,id:id});PVPMOV=null;
+ if(r.ok){PVPQ="";PVPRES=null;PVPMSG="Producto agregado a la lista.";await pvpCargar();return}
+ PVPMSG=(r.j&&r.j.error)||"No se pudo agregar.";pvpRe()}

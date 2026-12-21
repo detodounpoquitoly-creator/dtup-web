@@ -184,6 +184,12 @@ export default {
         cli_lista: () => txt(b.q || "", 60) && ["panel_clientes", { p_q: b.q || "" }],
         cli_guardar: () => (b.id == null || Number.isInteger(b.id)) && txt(b.nombre, 120) && txt(b.tel || "", 40) && txt(b.dir || "", 200) && ["publico", "reventa"].includes(b.lista) && ["panel_cliente_guardar", { p_id: b.id == null ? null : b.id, p_nombre: b.nombre, p_tel: b.tel || "", p_dir: b.dir || "", p_lista: b.lista }],
         prov_lista: () => ["panel_proveedores_lista", {}],
+        prov_productos: () => Number.isInteger(b.id) && ["panel_proveedor_productos", { p_id: b.id }],
+        prov_pct: () => Number.isInteger(b.prov) && Number.isInteger(b.id) && ["descuento_pct", "descuento2_pct", "pronto_pago_pct", "iva_pct", "percepcion_pct", "retencion_pct"].includes(b.campo)
+          && (b.valor === null || (num(b.valor) && b.valor >= 0 && b.valor <= 100)) && ["panel_proveedor_producto_pct", { p_prov: b.prov, p_prod: b.id, p_campo: b.campo, p_valor: b.valor }],
+        prov_quitar: () => Number.isInteger(b.prov) && Number.isInteger(b.id) && ["panel_proveedor_producto_quitar", { p_prov: b.prov, p_prod: b.id }],
+        prov_agregar: () => Number.isInteger(b.prov) && Number.isInteger(b.id) && ["panel_proveedor_producto_agregar", { p_prov: b.prov, p_prod: b.id }],
+        prov_buscar: () => txt(b.q || "", 80) && ["panel_proveedor_buscar_productos", { p_q: b.q || "" }],
         prov_comprobantes: () => Number.isInteger(b.id) && ["panel_proveedor_comprobantes", { p_id: b.id }],
         prov_datos: () => Number.isInteger(b.id) && txt(b.rs, 200) && txt(b.cuit || "", 15) && txt(b.tel || "", 30) && txt(b.cont || "", 120) && txt(b.mail || "", 150)
           && ["panel_proveedor_datos_guardar", { p_id: b.id, p_rs: b.rs, p_cuit: b.cuit || "", p_tel: b.tel || "", p_cont: b.cont || "", p_mail: b.mail || "" }],
