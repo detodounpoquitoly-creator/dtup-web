@@ -257,7 +257,8 @@ function ccPercSi(id,campo,si){CC.siPerc[id+":"+campo]=!!si;if(!si)ccPerc(id,cam
 /* Buscar producto del renglón (en lugar de la lista desplegable del tablero). También busca por código de barras o interno. */
 function ccProdAbrir(id){CC.prodBus={id:id,q:""};ccProdPintar()}
 function ccProdPintar(){const c=document.getElementById("capa");if(!c||!CC||!CC.prodBus)return;const f=CC.filas.find(x=>x.id_item===CC.prodBus.id);
- c.innerHTML='<div class="cmod" onclick="if(event.target===this)ccProdCerrar()"><div class="ecard skmod"><b>Producto del renglón</b><span class="sub">'+esc(f?f.descripcion:"")+'</span><input id="ccpq" placeholder="Escribí el nombre o el código" value="'+esc(CC.prodBus.q)+'" oninput="CC.prodBus.q=this.value;ccProdRes()"><div id="ccpres" class="cgpres">'+ccProdResHtml()+'</div><div class="opc" style="justify-content:flex-end">'+(f&&f.id_producto?'<button type="button" onclick="ccProdElegir(null)">Quitar vínculo</button>':'')+'<button type="button" onclick="ccProdCerrar()">Cerrar</button></div></div></div>';
+ if(CC.prodBus.crear){c.innerHTML=ccCrearHtml(f);const i=document.getElementById("cccn");if(i&&!CC.prodBus.crear.foco){CC.prodBus.crear.foco=1;i.focus()}return}
+ c.innerHTML='<div class="cmod" onclick="if(event.target===this)ccProdCerrar()"><div class="ecard skmod"><b>Producto del renglón</b><span class="sub">'+esc(f?f.descripcion:"")+'</span><input id="ccpq" placeholder="Escribí el nombre o el código" value="'+esc(CC.prodBus.q)+'" oninput="CC.prodBus.q=this.value;ccProdRes()"><div id="ccpres" class="cgpres">'+ccProdResHtml()+'</div><div class="opc" style="justify-content:flex-end"><button type="button" onclick="ccCrearAbrir()">Crear producto</button>'+(f&&f.id_producto?'<button type="button" onclick="ccProdElegir(null)">Quitar vínculo</button>':'')+'<button type="button" onclick="ccProdCerrar()">Cerrar</button></div></div></div>';
  const i=document.getElementById("ccpq");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
 function ccProdResHtml(){const t=String(CC.prodBus.q||"").trim();if(!t)return '<span class="sub">Escribí para buscar.</span>';const cat=CC.d.catalogo||[];
  const cod=cat.filter(p=>String(p.codigo_ean||"").trim()===t||String(p.codigo_interno||"").trim()===t);const ws=vnorm(t).split(" ").filter(Boolean);
@@ -265,6 +266,31 @@ function ccProdResHtml(){const t=String(CC.prodBus.q||"").trim();if(!t)return '<
  return l.length?l.map(p=>'<button type="button" onclick="ccProdElegir('+p.id_producto+')">'+esc(p.nombre)+' <span class="sub">#'+p.id_producto+'</span></button>').join(""):'<span class="sub">No encontré productos con eso.</span>'}
 function ccProdRes(){const d=document.getElementById("ccpres");if(d)d.innerHTML=ccProdResHtml()}
 function ccProdElegir(pid){const f=CC.filas.find(x=>x.id_item===CC.prodBus.id);if(f)f.id_producto=pid;ccProdCerrar();ccRe()}
+/* Ly 21/12 ("SII"): crear el producto desde el renglón sin vincular. Antes de crear muestra los parecidos para elegir uno.
+   Proveedor = el del comprobante; el costo lo aplica la aprobación como a cualquier renglón. */
+function ccProvNomC(){const p=(CC.d.proveedores||[]).find(x=>String(x.id_proveedor)===String(CC.idProveedor));return p?p.razon_social:(CC.d.proveedor||"—")}
+const CC_CATS=["ARTÍCULOS","ALIMENTOS","QUÍMICOS"];
+function ccCrearAbrir(){const f=CC.filas.find(x=>x.id_item===CC.prodBus.id);CC.prodBus.crear={n:String((f&&f.descripcion)||CC.prodBus.q||"").replace(/\s+/g," ").trim(),cat:"",ean:"",busy:false,msg:""};ccProdPintar()}
+function ccParecidos(n){const ws=vnorm(n).split(" ").filter(w=>w.length>=3);if(!ws.length)return [];
+ return (CC.d.catalogo||[]).map(p=>{const v=vnorm(p.nombre);return [p,ws.filter(w=>v.indexOf(w)>=0).length]}).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]||String(a[0].nombre).localeCompare(String(b[0].nombre))).slice(0,8).map(x=>x[0])}
+function ccCrearHtml(f){const k=CC.prodBus.crear,par=ccParecidos(k.n);
+ return '<div class="cmod" onclick="if(event.target===this)ccProdCerrar()"><div class="ecard skmod"><b>Crear producto</b><span class="sub">Renglón: '+esc(f?f.descripcion:"")+'</span>'+
+  '<p class="cgpaso" style="margin-top:10px">Parecidos</p><div id="cccpar" class="cgpres">'+ccParHtml(par)+'</div>'+
+  '<label class="cglab">Nombre<input id="cccn" value="'+esc(k.n)+'" oninput="CC.prodBus.crear.n=this.value;ccParRe()"></label>'+
+  '<p class="cglab" style="margin:8px 0 4px">Categoría</p><div class="opc">'+CC_CATS.map(c=>'<button type="button" class="'+(k.cat===c?"sel":"")+'" onclick="CC.prodBus.crear.cat=&quot;'+c+'&quot;;ccProdPintar()">'+c.charAt(0)+c.slice(1).toLowerCase()+'</button>').join("")+'</div>'+
+  '<label class="cglab" style="margin-top:8px">Código de barras (opcional)<input inputmode="numeric" value="'+esc(k.ean)+'" oninput="CC.prodBus.crear.ean=this.value"></label>'+
+  '<p class="sub">Proveedor: '+esc(ccProvNomC())+'. El costo se aplica al aprobar el comprobante, como en cualquier renglón.</p>'+
+  (k.msg?'<div class="ok">'+esc(k.msg)+'</div>':'')+
+  '<div class="opc" style="justify-content:flex-end"><button type="button" class="neg"'+(k.busy?" disabled":"")+' onclick="ccCrearSi()">'+(k.busy?"Creando…":"Crear y vincular")+'</button><button type="button" onclick="CC.prodBus.crear=null;ccProdPintar()">Volver a buscar</button><button type="button" onclick="ccProdCerrar()">Cerrar</button></div></div></div>'}
+function ccParHtml(par){return par.length?'<span class="sub">¿Es alguno de estos? Tocalo para vincularlo en lugar de crear uno nuevo.</span>'+par.map(p=>'<button type="button" onclick="ccProdElegir('+p.id_producto+')">'+esc(p.nombre)+' <span class="sub">#'+p.id_producto+'</span></button>').join(""):'<span class="sub">No hay productos parecidos.</span>'}
+function ccParRe(){const d=document.getElementById("cccpar");if(d&&CC&&CC.prodBus&&CC.prodBus.crear)d.innerHTML=ccParHtml(ccParecidos(CC.prodBus.crear.n))}
+async function ccCrearSi(){const k=CC&&CC.prodBus&&CC.prodBus.crear;if(!k||k.busy)return;const n=String(k.n).replace(/\s+/g," ").trim();
+ if(!n){k.msg="Escribí el nombre.";return ccProdPintar()}if(!k.cat){k.msg="Elegí la categoría.";return ccProdPintar()}
+ k.busy=true;k.msg="";ccProdPintar();const r=await adm("prod_crear",{nombre:n,categoria:k.cat,ean:String(k.ean||"").trim(),prov:CC.idProveedor?Number(CC.idProveedor):null});
+ if(!CC||!CC.prodBus||CC.prodBus.crear!==k)return;k.busy=false;
+ if(!r.ok||!r.j||!r.j.id_producto){k.msg=(r.j&&r.j.error)||"No se pudo crear el producto.";return ccProdPintar()}
+ const p={id_producto:r.j.id_producto,nombre:r.j.nombre,codigo_ean:r.j.codigo_ean,codigo_interno:r.j.codigo_interno};(CC.d.catalogo=CC.d.catalogo||[]).push(p);if(CC.nombreProd)CC.nombreProd.set(p.id_producto,p.nombre);
+ CC.msg="Producto creado: "+p.nombre+". Quedó vinculado al renglón; tocá Guardar cambios para guardarlo.";ccProdElegir(p.id_producto)}
 function ccProdCerrar(){if(CC)CC.prodBus=null;const c=document.getElementById("capa");if(c)c.innerHTML=""}
 /* Proveedor del comprobante (botones en lugar del desplegable). */
 function ccProvAbrir(){CC.provBus={q:""};ccProvPintar()}

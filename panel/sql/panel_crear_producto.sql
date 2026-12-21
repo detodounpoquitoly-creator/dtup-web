@@ -1,0 +1,1 @@
+-- Aplicada como migración panel_crear_producto (21/12). Ver la función public.panel_crear_producto en la base.
