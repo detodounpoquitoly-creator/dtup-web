@@ -171,6 +171,7 @@ export default {
         caja_mio: () => ["panel_caja_mio", {}],
         prod_imagen: () => Number.isInteger(b.id) && txt(b.url, 1000) && /^https:\/\/\S+$/.test(b.url) && ["panel_producto_imagen", { p_id: b.id, p_url: b.url }],
         prod_proveedor: () => Number.isInteger(b.id) && Number.isInteger(b.prov) && ["panel_producto_proveedor", { p_id: b.id, p_prov: b.prov }],
+        prod_duplicado: () => Number.isInteger(b.id) && typeof b.marcar === "boolean" && ["panel_producto_duplicado", { p_id: b.id, p_marcar: b.marcar }],
         caja_pedir: () => /^\d{4,8}$/.test(String(b.pin || "")) && ["panel_caja_pedir", { p_pin: String(b.pin) }],
         usuarios_lista: () => ["panel_usuarios_lista", {}],
         usuario_seccion: () => txt(b.email, 200) && txt(b.seccion, 20) && typeof b.si === "boolean" && ["panel_usuario_seccion", { p_email: b.email, p_seccion: b.seccion, p_si: b.si }],

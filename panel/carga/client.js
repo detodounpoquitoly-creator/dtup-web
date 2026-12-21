@@ -221,7 +221,7 @@ async function vEst(id,ei){if(!puedeEst())return;const v=(VS||[]).find(x=>x.id==
  if(e==="ANULADA")V=null,cargarV()}
 
 /* ===== Stock rápido: tarjeta (capturas de Ly 19/12) ===== */
-let SLISTA=[],SNV=0,SOBS=null,STIM={},SPROV="";
+let SLISTA=[],SNV=0,SOBS=null,STIM={},SPROV="",SDUP=false;
 const SEC_OPC=[["","Automática (por el nombre)"],["alimentos","Alimentos balanceados"],["perros-alimentos","Alimentos · Perros"],["cachorros-alimentos","Alimentos · Cachorros"],["gatos-alimentos","Alimentos · Gatos"],["gatitos-alimentos","Alimentos · Gatitos"],["otros-alimentos","Alimentos · Otros animales"],["accesorios","Accesorios para mascotas"],["perros-accesorios","Accesorios · Perros"],["gatos-accesorios","Accesorios · Gatos"],["otros-accesorios","Accesorios · Otros animales"],["hogar","Artículos de limpieza"],["limp-sueltos","Limp. Sueltos"],["jardin","Artículos para el jardín"],["pileta","Artículos para pileta"],["saphirus","Saphirus"],["walker","Walker"]];
 function quienCorto(u){u=String(u||"");return u.indexOf("@")>0?u.slice(0,u.indexOf("@")):u}
 function fechaHora(f){if(!f)return "";const d=new Date(f);return d.toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"2-digit"})+" "+d.toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"})}
@@ -229,7 +229,7 @@ function ultimo(p){return p.uf?"Último cambio: "+fechaHora(p.uf)+(p.uu?" · "+e
 function secTexto(p){const s=SECP[p.id]||[];const subs=s.filter(k=>SECCIONES.some(x=>(x.subs||[]).some(z=>z[0]===k)));
  const usa=subs.length?subs:s;return usa.length?usa.map(nombreSec).join(", "):"Sin sección"}
 function pintarStock(m){if(!V){m.innerHTML='<p class="sub">Cargando productos…</p>';return}
- m.innerHTML='<div class="cbar"><h2>Stock rápido</h2>'+(puede("etiquetas")?botonesArriba([["etiquetas","Etiquetas"]]):"")+'</div><div class="sub">Tocá − o + y se guarda solo, o escribí la cantidad contada. Cambia el stock real. Las fracciones no llevan stock: se carga en el producto entero.</div><input id="sq" type="search" placeholder="Buscar producto o marca" value="'+esc(sq)+'" oninput="sq=this.value;pintarSGrid()" style="margin:12px 0;border-radius:999px;padding-left:16px">'+filtroProv()+'<div id="sinfo" class="sub" style="margin-bottom:10px"></div><div class="skg" id="sgrid"></div><div id="sfin" style="height:30px"></div>';pintarSGrid()}
+ m.innerHTML='<div class="cbar"><h2>Stock rápido</h2>'+(puede("etiquetas")?botonesArriba([["etiquetas","Etiquetas"]]):"")+'</div><div class="sub">Tocá − o + y se guarda solo, o escribí la cantidad contada. Cambia el stock real. Las fracciones no llevan stock: se carga en el producto entero.</div><input id="sq" type="search" placeholder="Buscar producto o marca" value="'+esc(sq)+'" oninput="sq=this.value;pintarSGrid()" style="margin:12px 0;border-radius:999px;padding-left:16px">'+dupFiltro()+filtroProv()+'<div id="sinfo" class="sub" style="margin-bottom:10px"></div><div class="skg" id="sgrid"></div><div id="sfin" style="height:30px"></div>';pintarSGrid()}
 /* Filtro por proveedor (Ly 19/12): un toque elige, "Sin proveedor" junta los que no tienen.
    Color por proveedor (Ly 19/12, como en AppSheet): al elegir un proveedor se le puede asignar un color o dejarlo sin color; sus tarjetas se tiñen. */
 const PCOL={amarillo:["Amarillo","#fef9c3","#eab308"],celeste:["Celeste","#e0f2fe","#38bdf8"],verde:["Verde","#dcfce7","#22c55e"],rosa:["Rosa","#fce7f3","#ec4899"],naranja:["Naranja","#ffedd5","#f97316"],violeta:["Violeta","#ede9fe","#8b5cf6"],gris:["Gris","#f4f4f5","#71717a"]};
@@ -277,18 +277,27 @@ async function sColor(k){const o=provObj(SPROV);if(!o||(k&&!PCOL[k]))return;SCMS
  if(res.ok){o.col=res.j.col||null;SCMSG="Guardado ✓"}else SCMSG="No se guardó: "+(res.j.error||"error");
  f=document.getElementById("sprov");if(f)f.outerHTML=filtroProv();if(res.ok)pintarSGrid()}
 function pintarSGrid(){const g=document.getElementById("sgrid");if(!g||!V)return;const ws=vnorm(sq).split(" ").filter(Boolean);
- SLISTA=V.productos.filter(p=>!ESHIJO[p.id]&&(!SPROV||provDe(p)===SPROV)&&ws.every(w=>p.k.indexOf(w)>=0));SNV=0;g.innerHTML="";
+ SLISTA=V.productos.filter(p=>!ESHIJO[p.id]&&(!SDUP||p.dup)&&(!SPROV||provDe(p)===SPROV)&&ws.every(w=>p.k.indexOf(w)>=0));SNV=0;g.innerHTML="";
  document.getElementById("sinfo").textContent=SLISTA.length+" productos";
- if(!SLISTA.length){g.innerHTML='<p class="sub">No hay productos con '+(SPROV?"ese proveedor y esa búsqueda":"esa búsqueda")+'.</p>';return}
+ if(!SLISTA.length){g.innerHTML='<p class="sub">'+(SDUP?"No hay productos desactivados por duplicado":"No hay productos")+' con '+(SPROV?"ese proveedor y esa búsqueda":"esa búsqueda")+'.</p>';return}
  masSGrid();if(SOBS)SOBS.disconnect();SOBS=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))masSGrid()},{rootMargin:"500px"});SOBS.observe(document.getElementById("sfin"))}
 function masSGrid(){const g=document.getElementById("sgrid");if(!g||SNV>=SLISTA.length)return;const parte=SLISTA.slice(SNV,SNV+LOTE);SNV+=parte.length;g.insertAdjacentHTML("beforeend",parte.map(tarjetaS).join(""))}
-function tarjetaS(p){return '<article class="sk" id="k'+p.id+'"'+estiloCol(colDe(p))+'>'+cuerpoS(p)+'</article>'}
+function tarjetaS(p){return '<article class="sk'+(p.dup?' skdup':'')+'" id="k'+p.id+'"'+(p.dup?'':estiloCol(colDe(p)))+'>'+cuerpoS(p)+'</article>'}
+/* Desactivar por duplicado (Ly 21/12): marca sin borrar, con quién y cuándo; se revierte con Reactivar. No cambia stock ni ventas. */
+function dupFiltro(){const n=V.productos.filter(p=>p.dup&&!ESHIJO[p.id]).length;return '<div class="opc" id="sdupf" style="margin-bottom:8px"><button type="button" class="'+(SDUP?"sel":"")+'" onclick="sDupVer()">Desactivados por duplicado <span class="sub">'+n+'</span></button></div>'}
+function sDupVer(){SDUP=!SDUP;const f=document.getElementById("sdupf");if(f)f.outerHTML=dupFiltro();pintarSGrid()}
+function dupLinea(p){if(p.dup)return '<div class="skdupl"><span class="sub">Desactivado por duplicado'+(p.du?" · "+esc(quienCorto(p.du)):"")+(p.df?" · "+fechaHora(p.df):"")+'</span>'+(puede("stock")?'<button type="button" class="skdb" onclick="sDup('+p.id+',false)">Reactivar</button>':'')+'</div>';
+ return puede("stock")?'<div class="skdupl"><button type="button" class="skdb" onclick="sDup('+p.id+',true)">Desactivar por duplicado</button></div>':''}
+async function sDup(id,m){const p=prodDe(id);if(!p)return;const r=await adm("prod_duplicado",{id:id,marcar:m});
+ if(!(r.ok&&r.j)){alert((r.j&&r.j.error)||"No se pudo guardar.");return}
+ p.dup=!!r.j.dup;p.df=r.j.df;p.du=r.j.du;const f=document.getElementById("sdupf");if(f)f.outerHTML=dupFiltro();
+ if(SDUP&&!p.dup){const k=document.getElementById("k"+p.id);if(k)k.remove();SLISTA=SLISTA.filter(x=>x.id!==p.id);const si=document.getElementById("sinfo");if(si)si.textContent=SLISTA.length+" productos"}else{const k=document.getElementById("k"+p.id);if(k)k.outerHTML=tarjetaS(p)}}
 function cuerpoS(p){const s=p.s==null?0:Number(p.s);
  return '<div class="skm"><div class="skf'+(puede("stock")?' skfx" onclick="imgAbrir('+p.id+')" title="Cambiar imagen"':'"')+'>'+(p.img?'<img loading="lazy" src="'+esc(p.img)+'" alt="">':'<span class="sub">'+(puede("stock")?"Sin foto · tocá para cargar":"Sin foto")+'</span>')+'</div>'+
   '<div class="skr"><div class="skh"><div class="skn">'+esc(p.n)+'</div><b class="skp">'+(p.pub?pesos(p.pub):"Sin precio")+'</b></div>'+
   (p.rev!=null?'<div class="sub">Reventa '+pesos(p.rev)+'</div>':'')+
   '<div class="skc"><span class="skt">Stock</span><button type="button" onclick="sMas('+p.id+',-1)">−</button><input id="c'+p.id+'" inputmode="decimal" value="'+esc(s)+'" onchange="sTipeo('+p.id+')" onfocus="this.select()"><button type="button" onclick="sMas('+p.id+',1)">+</button></div>'+
-  '<div class="skur"><div class="sub sku" id="u'+p.id+'">'+ultimo(p)+'</div>'+(p.pv!==undefined&&puede("stock")?'<button type="button" class="skprov" onclick="provAbrir('+p.id+')" title="Cambiar proveedor">'+esc((provObj(p.pv)||{}).n||"Sin proveedor")+'</button>':'')+'</div></div></div>'+
+  '<div class="skur"><div class="sub sku" id="u'+p.id+'">'+ultimo(p)+'</div>'+(p.pv!==undefined&&puede("stock")?'<button type="button" class="skprov" onclick="provAbrir('+p.id+')" title="Cambiar proveedor">'+esc((provObj(p.pv)||{}).n||"Sin proveedor")+'</button>':'')+'</div>'+dupLinea(p)+'</div></div>'+
   '<div class="skd"><label>Sección<select onchange="sSel('+p.id+',&quot;seccion&quot;,this.value)">'+SEC_OPC.map(o=>'<option value="'+esc(o[0])+'"'+((p.sec||"")===o[0]?" selected":"")+'>'+esc(o[0]?o[1]:"Automática · "+secTexto(p))+'</option>').join("")+'</select></label>'+
   '<label>Categoría<select onchange="sSel('+p.id+',&quot;categoria&quot;,this.value)">'+(V.categorias||[]).map(x=>'<option value="'+esc(x)+'"'+(p.c===x?" selected":"")+'>'+esc(x)+'</option>').join("")+'</select></label></div>'}
 function repintarS(id){const k=document.getElementById("k"+id),p=V.map[id];if(k&&p)k.innerHTML=cuerpoS(p)}
