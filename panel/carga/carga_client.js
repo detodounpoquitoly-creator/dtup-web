@@ -34,7 +34,7 @@ function cgHtml(){if(!CG.d)return '<p class="sub">Abriendo la carga…</p>';if(C
  h+='</div>';
  h+='<div class="ecard cgsec"><p class="cgpaso">3 · Proveedor</p>';
  if(CG.prov)h+='<div class="opc cgfila"><b class="cgnom">'+esc(cgProvNom(CG.prov))+'</b><button type="button" onclick="cgProv(&quot;&quot;)">Cambiar</button></div>';
- else h+='<input id="cgpq" placeholder="Buscar proveedor…" value="'+esc(CG.pq)+'" oninput="CG.pq=this.value;cgProvLista()"><div id="cgprovs" class="skprovs">'+cgProvBtns()+'</div><p class="sub">Se puede elegir después, pero hace falta para crear el borrador.</p>';
+ else h+='<input id="cgpq" placeholder="Buscar proveedor…" value="'+esc(CG.pq)+'" oninput="CG.pq=this.value;cgProvLista()"><div id="cgprovs">'+cgProvBtns()+'</div><p class="sub">Se puede elegir después, pero hace falta para crear el borrador.</p>';
  h+='</div>';
  h+='<div class="ecard cgsec"><p class="cgpaso">4 · Tipo y efectos</p>'+cgEfHtml()+'</div>';
  h+='<div class="opc cgfila"><button type="button" class="neg cgbig" onclick="cgContinuar()"'+(CG.busy?" disabled":"")+'>'+(CG.busy?"Subiendo…":"Continuar")+'</button><span class="sub">Crea el borrador y abre el comprobante para completarlo.</span></div>';
@@ -43,7 +43,8 @@ function cgHtml(){if(!CG.d)return '<p class="sub">Abriendo la carga…</p>';if(C
  h+='<div class="ecard cgsec"><p class="cgpaso">Borradores sin terminar</p>'+(bs.length?bs.map(b=>'<div class="vrow"><span class="cgnom">'+esc(cgProvNom(b.id_proveedor))+' · '+esc(b.fecha_comprobante)+' · '+esc(b.numero_comprobante)+'</span><span class="opc"><button type="button" onclick="ccAbrir('+Number(b.id_comprobante)+')">Abrir</button><button type="button" onclick="cgBorrarB('+Number(b.id_comprobante)+')">Borrar</button></span></div>'+(CG.borr===b.id_comprobante?'<div class="ok cgfila"><span>¿Borrar el borrador '+esc(b.numero_comprobante)+'? Se borra el comprobante y la imagen. El archivo original en Drive NO se toca.</span> <button type="button" class="neg" onclick="cgBorrarSi('+Number(b.id_comprobante)+')">Sí, borrar</button><button type="button" onclick="CG.borr=null;cgRe()">No</button></div>':'')).join(""):'<p class="sub">No hay borradores.</p>')+'</div>';
  return h}
 function cgMsg(t){CG.msg=t;cgRe()}
-function cgProvBtns(){const ws=vnorm(CG.pq).split(" ").filter(Boolean);const l=(CG.d.proveedores||[]).filter(p=>{const n=vnorm(p.razon_social);return ws.every(w=>n.indexOf(w)>=0)});return l.length?l.map(p=>'<button type="button" onclick="cgProv(&quot;'+Number(p.id_proveedor)+'&quot;)">'+esc(p.razon_social)+'</button>').join(""):'<span class="sub">Ningún proveedor con ese nombre.</span>'}
+/* Ly 21/12: proveedor en desplegable (con el buscador que achica la lista). */
+function cgProvBtns(){const ws=vnorm(CG.pq).split(" ").filter(Boolean);const l=(CG.d.proveedores||[]).filter(p=>{const n=vnorm(p.razon_social);return ws.every(w=>n.indexOf(w)>=0)});return l.length?'<select class="cgsel" onchange="if(this.value)cgProv(this.value)"><option value="">Elegí el proveedor ('+l.length+')</option>'+l.map(p=>'<option value="'+Number(p.id_proveedor)+'">'+esc(p.razon_social)+'</option>').join("")+'</select>':'<span class="sub">Ningún proveedor con ese nombre.</span>'}
 function cgProvLista(){const d=document.getElementById("cgprovs");if(d)d.innerHTML=cgProvBtns()}
 function cgProv(v){CG.prov=String(v||"");CG.pq="";CG.tipoComp="";CG.ef=null;CG.conf=null;cgRe()}
 function cgEfHtml(){if(!CG.prov)return '<p class="sub">Elegí el proveedor para ver sus tipos y efectos.</p>';const tipos=cgTipos();
@@ -159,10 +160,10 @@ function ccHtml(){if(!CC||CC.cargando)return '<p class="sub">Abriendo el comprob
  h+='<div class="ecard cggrid">';
  h+='<div class="cglab cgw2">Proveedor *<button type="button" class="cgcampo" onclick="ccProvAbrir()">'+esc(provSel?provSel.razon_social:d.proveedor)+'</button></div>';
  h+='<label class="cglab">Cuit<input value="'+esc((provSel?provSel.cuit:d.cuit)||"—")+'" readonly></label>';
- h+='<div class="cglab cgw4">Tipo *<div class="opc">'+(CALC.TIPOS_COMPROBANTE.indexOf(s.tipo)<0?'<button type="button" class="sel">'+esc(s.tipo)+'</button>':'')+CALC.TIPOS_COMPROBANTE.map(t=>'<button type="button" class="'+(s.tipo===t?"sel":"")+'" onclick="ccSetR(&quot;tipo&quot;,&quot;'+t+'&quot;)">'+esc(CALC.labelTipoComprobante(t))+'</button>').join("")+'</div></div>';
+ h+='<div class="cglab cgw4">Tipo *<select class="cgsel" onchange="ccSetR(&quot;tipo&quot;,this.value)">'+(CALC.TIPOS_COMPROBANTE.indexOf(s.tipo)<0?'<option value="'+esc(s.tipo)+'" selected>'+esc(s.tipo)+'</option>':'')+CALC.TIPOS_COMPROBANTE.map(t=>'<option value="'+t+'"'+(s.tipo===t?" selected":"")+'>'+esc(CALC.labelTipoComprobante(t))+'</option>').join("")+'</select></div>';
  h+=ccIn("numero","Número *",s.numero);
  h+='<label class="cglab">Fecha comprobante *<input type="date" value="'+esc(s.fecha)+'" onchange="ccSetR(&quot;fecha&quot;,this.value)"></label>';
- h+='<div class="cglab cgw2">Estado *<div class="opc">'+(["BORRADOR","CARGADO","REVISAR"].indexOf(s.estado)<0?'<button type="button" class="sel" disabled>'+esc(s.estado)+'</button>':'')+["BORRADOR","CARGADO","REVISAR"].map(e=>'<button type="button" class="'+(s.estado===e?"sel":"")+'"'+(D.conEf?" disabled":"")+' onclick="ccSetR(&quot;estado&quot;,&quot;'+e+'&quot;)">'+e+'</button>').join("")+'</div></div>';
+ h+='<div class="cglab cgw2">Estado *<select class="cgsel"'+(D.conEf?" disabled":"")+' onchange="ccSetR(&quot;estado&quot;,this.value)">'+(["BORRADOR","CARGADO","REVISAR"].indexOf(s.estado)<0?'<option value="'+esc(s.estado)+'" selected disabled>'+esc(s.estado)+'</option>':'')+["BORRADOR","CARGADO","REVISAR"].map(e=>'<option value="'+e+'"'+(s.estado===e?" selected":"")+'>'+e+'</option>').join("")+'</select></div>';
  h+=ccIn("nota","Nota",s.nota);
  h+='<label class="cglab">Fecha de registro<input value="'+esc(ccFh(c.fecha_registro))+'" readonly></label>';
  h+=ccIn("subtotal","Subtotal",s.subtotal,' inputmode="decimal" class="n"');
