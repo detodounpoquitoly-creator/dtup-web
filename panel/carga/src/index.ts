@@ -25,7 +25,7 @@ export async function cargaPanel(req: Request, env: any, token: string, user: Us
   const sb = clienteSb(env.SUPABASE_URL, env.SUPABASE_KEY, token);
   (req as any).nextUrl = url;
   const m = req.method;
-  return als.run({ sb, user, rol: puede ? "administrador" : "sin_permiso", nombre: nombre || user.email }, async () => {
+  return als.run({ sb, user, rol: puede ? "administrador" : "sin_permiso", nombre: nombre || user.email, token }, async () => {
     if (p === "/datos" && m === "GET") return datosCarga();
     if (p === "/subir" && m === "POST") return subir.POST(req as any);
     if (p === "/duplicado" && m === "GET") return duplicado.GET(req as any);

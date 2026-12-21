@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ctx } from "../../src/ctx";
 import { usuarioActual } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { claveTipo } from "@/lib/tipos-comprobante";
@@ -75,7 +76,9 @@ function interpretar(texto: string): Lectura | null {
 }
 
 const claveGroq = () => process.env.GROQ_API_KEY?.trim() || process.env.Grock_API_Key?.trim() || "";
-const conGeminiDisponible = () => !!(process.env.GEMINI_API_KEY?.trim() || (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY));
+// Panel: la Edge Function se llama con la sesión del usuario (la función exige la casilla "comprobantes").
+const claveFuncion = () => { try { return ctx().token || ""; } catch { return process.env.SUPABASE_SERVICE_ROLE_KEY || ""; } };
+const conGeminiDisponible = () => !!(process.env.GEMINI_API_KEY?.trim() || (process.env.NEXT_PUBLIC_SUPABASE_URL && claveFuncion()));
 
 // Groq con texto ya extraído del PDF (mismo patrón que lib/ciclo-comprobantes.ts).
 async function conGroqTexto(clave: string, textoDoc: string): Promise<RespuestaLector> {
@@ -167,7 +170,7 @@ async function conGemini(media: string, b64: string): Promise<RespuestaLector | 
   const apiKey = process.env.GEMINI_API_KEY;
   if (apiKey) return leerConGeminiDirecto(apiKey, media, b64);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const clave = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const clave = claveFuncion();
   if (!url || !clave) return null;
   let motivo = "";
   for (let intento = 1; intento <= 2; intento++) {
