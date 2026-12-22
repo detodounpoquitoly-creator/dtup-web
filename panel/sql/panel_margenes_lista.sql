@@ -1,2 +1,3 @@
 -- Ly 22/12: subvista Márgenes (solo absoluta, solo lectura)
 -- función public.panel_margenes_lista() sobre public.margenes_categoria; ver migración panel_margenes_lista
+-- Ly 22/12 'Sí, editables': public.panel_margen_guardar(p_id int, p_margen numeric), solo absoluta, 0 a 1000, auditoría MARGENES/CAMBIAR_MARGEN. No recalcula precios. Ver migración panel_margen_guardar.

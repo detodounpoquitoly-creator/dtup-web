@@ -78,10 +78,15 @@ function tpFicha(){if(!TPF)return;const d=TPF.d,p=d&&d.producto;let h='<div clas
  h+='<h3>Últimos movimientos de stock</h3>'+tpLista(d.movimientos);
  h+='<h3>Últimos costos</h3>'+tpLista(d.costos);
  h+='</div></div>';document.getElementById("capa").innerHTML=h}
-/* Márgenes (Ly 22/12): subvista solo para el perfil absoluta, tabla margenes_categoria. Solo muestra. */
+/* Márgenes (Ly 22/12): subvista solo para el perfil absoluta, tabla margenes_categoria. Ly "Sí, editables": cada margen se guarda al cambiarlo; no recalcula precios. */
 function tpVer(v){TPV=v;if(v==="margenes"&&TPM&&!Array.isArray(TPM))TPM=null;pintar()}
 async function tpMargCargar(){const r=await adm("margenes_lista",{});TPM=r.ok&&Array.isArray(r.j)?r.j:{error:(r.j&&r.j.error)||"No se pudieron traer los márgenes."};if(vista==="todos"&&TPV==="margenes")pintar()}
 function tpMargHtml(){if(!TPM)return '<p class="sub">Cargando…</p>';if(!Array.isArray(TPM))return '<p class="ok">'+esc(TPM.error)+'</p>';
  const cats=[];TPM.forEach(x=>{if(cats.indexOf(x.cat)<0)cats.push(x.cat)});
- return '<div class="sub" style="margin:6px 0 12px">Márgenes por categoría y presentación. '+TPM.length+' en total.</div><div class="tpmg">'+cats.map(c=>'<section class="tpmc"><h3>'+esc(c)+'</h3><table><thead><tr><th>Presentación</th><th class="n">Margen</th></tr></thead><tbody>'+
-  TPM.filter(x=>x.cat===c).map(x=>'<tr><td>'+esc(x.pres==="No"?"Entero (No)":x.pres)+'</td><td class="n"><b>'+esc(Number(x.margen).toLocaleString("es-AR"))+' %</b></td></tr>').join("")+'</tbody></table></section>').join("")+'</div>'}
+ return '<div class="sub" style="margin:6px 0 12px">Márgenes por categoría y presentación. '+TPM.length+' en total. Escribí el número y se guarda solo. Cambiar un margen no recalcula los precios.</div><div class="tpmg">'+cats.map(c=>'<section class="tpmc"><h3>'+esc(c)+'</h3><table><thead><tr><th>Presentación</th><th class="n">Margen</th></tr></thead><tbody>'+
+  TPM.filter(x=>x.cat===c).map(x=>'<tr><td>'+esc(x.pres==="No"?"Entero (No)":x.pres)+'<div class="sub" id="tpmm'+x.id+'"></div></td><td class="n"><span class="tpmin"><input id="tpm'+x.id+'" inputmode="decimal" value="'+esc(String(Number(x.margen)).replace(".",","))+'" onfocus="this.select()" onchange="tpMargGuardar('+x.id+')"> %</span></td></tr>').join("")+'</tbody></table></section>').join("")+'</div>'}
+async function tpMargGuardar(id){const el=document.getElementById("tpm"+id),msg=document.getElementById("tpmm"+id),x=Array.isArray(TPM)&&TPM.find(z=>z.id===id);if(!el||!x)return;
+ const v=Number(String(el.value).trim().replace(",","."));if(!(v>=0&&v<=1000)||String(el.value).trim()===""){if(msg)msg.textContent="Escribí un número entre 0 y 1000";el.value=String(Number(x.margen)).replace(".",",");return}
+ if(msg)msg.textContent="Guardando…";const r=await adm("margen_guardar",{id:id,margen:v});
+ if(!(r.ok&&r.j)){if(msg)msg.textContent="No se guardó: "+((r.j&&r.j.error)||"error");el.value=String(Number(x.margen)).replace(".",",");return}
+ x.margen=r.j.margen;el.value=String(Number(r.j.margen)).replace(".",",");if(msg)msg.textContent="Guardado ✓"}
