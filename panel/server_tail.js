@@ -285,6 +285,8 @@ export default {
         push_estado: () => ["panel_push_estado", {}],
         nota_color: () => Number.isInteger(b.id) && ["", "amarillo", "celeste", "verde", "rosa", "naranja", "violeta", "gris"].includes(b.color) && ["panel_nota_color", { p_id: b.id, p_color: b.color }],
         nota_hecha: () => Number.isInteger(b.id) && typeof b.hecha === "boolean" && ["panel_nota_hecha", { p_id: b.id, p_hecha: b.hecha }],
+        nota_fijar: () => Number.isInteger(b.id) && typeof b.fijada === "boolean" && ["panel_nota_fijar", { p_id: b.id, p_fijada: b.fijada }],
+        nota_lista: () => Number.isInteger(b.id) && Array.isArray(b.lista) && b.lista.length <= 100 && b.lista.every(x => x && typeof x.t === "string" && x.t.trim() && x.t.length <= 300 && typeof x.ok === "boolean") && ["panel_nota_lista", { p_id: b.id, p_lista: b.lista.map(x => ({ t: x.t, ok: x.ok })) }],
         nota_color_sig: () => ["panel_notas_color_sig", {}],
         mi_wa: () => txt(b.wa || "", 40) && ["panel_mi_whatsapp", { p_wa: b.wa || "" }],
         escaner: () => /^[A-Za-z0-9._-]{1,50}$/.test(String(b.c || "")) && ["panel_escaner", { p_c: String(b.c) }]

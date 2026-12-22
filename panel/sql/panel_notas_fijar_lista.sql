@@ -1,0 +1,3 @@
+-- Notas (Ly 22/12): visibilidad (panel_nota_ve) y fijar + lista para tildar. Ver migraciones panel_notas_visibilidad y panel_notas_fijar_lista en Supabase.
+-- panel_notas: columnas fijada boolean default false, lista jsonb default '[]'.
+-- panel_nota_json agrega mia, fijada, lista. Funciones nuevas: panel_nota_fijar(p_id, p_fijada), panel_nota_lista(p_id, p_lista) (tildar no cambia Editada).

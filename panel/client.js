@@ -427,8 +427,8 @@ const ntTacho='<svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true
 function ntFalta(){const per=ntPermiso(),tel=NTPUSH&&NTPUSH.telefonos>0;return !NTWA||!(per==="granted"&&tel)}
 function ntPersonasF(){const m={};(NT||[]).forEach(n=>(n.personas||[]).forEach(p=>{m[p.nombre]=(m[p.nombre]||0)+1}));return Object.keys(m).sort((x,y)=>x.localeCompare(y,"es")).map(k=>[k,m[k]])}
 function ntFiltradas(){const ws=vnorm(NTQ).split(" ").filter(Boolean);
- return NT.filter(n=>(NTF==="todas"||(NTF==="rec"&&n.fecha&&n.hora)||(NTF==="hechas"&&n.hecha)||(NTF.indexOf("p:")===0&&(n.personas||[]).some(p=>p.nombre===NTF.slice(2))))&&(NTC===null||ntColK(n)===NTC)&&ws.every(w=>vnorm(n.nombre+" "+n.contenido).indexOf(w)>=0))
-  .map((n,i)=>[n,i]).sort((x,y)=>((x[0].hecha?1:0)-(y[0].hecha?1:0))||(x[1]-y[1])).map(x=>x[0])}
+ return NT.filter(n=>(NTF==="todas"||(NTF==="rec"&&n.fecha&&n.hora)||(NTF==="hechas"&&n.hecha)||(NTF.indexOf("p:")===0&&(n.personas||[]).some(p=>p.nombre===NTF.slice(2))))&&(NTC===null||ntColK(n)===NTC)&&ws.every(w=>vnorm(n.nombre+" "+n.contenido+" "+(n.lista||[]).map(x=>x.t).join(" ")).indexOf(w)>=0))
+  .map((n,i)=>[n,i]).sort((x,y)=>((x[0].hecha?1:0)-(y[0].hecha?1:0))||((y[0].fijada?1:0)-(x[0].fijada?1:0))||(x[1]-y[1])).map(x=>x[0])}
 function ntChip(sel,on,txt,n,c){return '<button type="button" class="'+(sel?"sel":"")+'"'+(c?' style="background:'+c[1]+';border-color:'+(sel?"#111113":c[2])+'"':'')+' onclick="'+on+'">'+esc(txt)+(n!=null?' <span class="sub">'+n+'</span>':'')+'</button>'}
 function pintarNotas(m){
  if(!NT){m.innerHTML='<h2>Notas</h2><p class="sub">Cargando…</p>';ntCargar();ntEstado();return}
@@ -446,14 +446,30 @@ function ntColor(k){NTC=k;pintar()}
 function ntListaHtml(ls){
  if(!NT.length)return '<div class="ntvacio"><p>No hay notas</p><button type="button" class="neg" onclick="ntNueva()">Nueva</button></div>';
  if(!ls.length)return '<div class="ntvacio"><p>Ninguna nota coincide.</p></div>';
- return ls.map(n=>{const c=ntCol(ntColK(n));
-  return '<article class="ntk'+(n.hecha?" hecha":"")+'" tabindex="0" style="background:'+c[1]+';border-color:'+c[2]+'" onclick="ntAbrir('+n.id+')">'+ntPin+
-  '<div class="ntkt"><button type="button" class="ntcaja" title="'+(n.hecha?"Desmarcar":"Marcar hecha")+'" aria-label="'+(n.hecha?"Desmarcar":"Marcar hecha")+'" onclick="event.stopPropagation();ntHecha('+n.id+')">'+(n.hecha?"✓":"")+'</button><button type="button" class="nttacho" title="Eliminar" aria-label="Eliminar" onclick="event.stopPropagation();ntBorrar('+n.id+')">'+ntTacho+'</button></div>'+
-  '<h3>'+esc(n.nombre)+'</h3>'+(String(n.contenido||"").trim()?'<div class="ntkc">'+esc(String(n.contenido).trim())+'</div>':'')+
+ const tot=YO&&YO.perfil==="absoluta";
+ const tarj=n=>{const c=ntCol(ntColK(n));
+  return '<article class="ntk'+(n.hecha?" hecha":"")+'" tabindex="0" style="background:'+c[1]+';border-color:'+c[2]+'" onclick="ntAbrir('+n.id+')">'+(n.fijada?ntPin:"")+
+  '<div class="ntkt"><button type="button" class="ntcaja" title="'+(n.hecha?"Desmarcar":"Marcar hecha")+'" aria-label="'+(n.hecha?"Desmarcar":"Marcar hecha")+'" onclick="event.stopPropagation();ntHecha('+n.id+')">'+(n.hecha?"✓":"")+'</button><div class="ntder"><button type="button" class="ntfij'+(n.fijada?" on":"")+'" title="'+(n.fijada?"Desfijar":"Fijar")+'" aria-label="'+(n.fijada?"Desfijar":"Fijar")+'" onclick="event.stopPropagation();ntFijar('+n.id+')">'+ntMiniPin(n.fijada)+'</button><button type="button" class="nttacho" title="Eliminar" aria-label="Eliminar" onclick="event.stopPropagation();ntBorrar('+n.id+')">'+ntTacho+'</button></div></div>'+
+  (tot?'<span class="ntde'+(n.mia?" yo":"")+'">'+(n.mia?"Mía":"De "+esc(n.creado_por))+'</span>':(!n.mia?'<span class="ntde">De '+esc(n.creado_por)+'</span>':''))+
+  '<h3>'+esc(n.nombre)+'</h3>'+(String(n.contenido||"").trim()?'<div class="ntkc">'+esc(String(n.contenido).trim())+'</div>':'')+ntChkHtml(n)+
   '<div class="ntked">Editada '+esc(ntEdit(n.editada))+'</div><div class="ntetqs">'+
   (n.personas&&n.personas.length?'<span class="ntetq">Avisa a: '+esc(n.personas.map(p=>p.nombre).join(", "))+'</span>':'')+
   (n.fecha&&n.hora?'<span class="ntetq">'+ntCampana+' '+esc(ntRecTxt(n))+'</span>':'')+
-  (n.imgs>0?'<span class="ntetq">🖼 '+n.imgs+(n.imgs>1?" imágenes":" imagen")+'</span>':'')+'</div></article>'}).join("")}
+  (n.imgs>0?'<span class="ntetq">🖼 '+n.imgs+(n.imgs>1?" imágenes":" imagen")+'</span>':'')+'</div></article>'};
+ if(!tot)return ls.map(tarj).join("");
+ const g=[["","Mis notas",ls.filter(n=>n.mia)]];[...new Set(ls.filter(n=>!n.mia).map(n=>n.creado_por))].sort((a,b)=>String(a).localeCompare(String(b),"es")).forEach(k=>g.push([k,"De "+k,ls.filter(n=>!n.mia&&n.creado_por===k)]));
+ return g.filter(x=>x[2].length).map(x=>'<div class="ntsec">'+esc(x[1])+' <span class="sub">'+x[2].length+'</span></div>'+x[2].map(tarj).join("")).join("")}
+/* Fijar y lista para tildar (Ly 22/12, vista previa aprobada). */
+const ntMiniPin=on=>'<svg width="14" height="18" viewBox="0 0 30 34" aria-hidden="true"><line x1="15" y1="18" x2="11" y2="33" stroke="'+(on?"#fff":"#111113")+'" stroke-width="3" stroke-linecap="round"/><ellipse cx="15" cy="18" rx="10" ry="3.2" fill="'+(on?"#fff":"none")+'" stroke="'+(on?"#fff":"#111113")+'" stroke-width="2"/><path d="M10 6h10l-2 11h-6z" fill="'+(on?"#fff":"none")+'" stroke="'+(on?"#fff":"#111113")+'" stroke-width="2"/></svg>';
+function ntChkHtml(n){const l=n.lista||[];if(!l.length)return "";const ok=l.filter(x=>x.ok).length;
+ return '<ul class="ntchk">'+l.slice(0,3).map((x,i)=>'<li class="'+(x.ok?"ok":"")+'"><button type="button" aria-label="'+(x.ok?"Destildar":"Tildar")+'" onclick="event.stopPropagation();ntTild('+n.id+','+i+')">'+(x.ok?"✓":"")+'</button><span>'+esc(x.t)+'</span></li>').join("")+'</ul><div class="ntchkn">'+ok+' de '+l.length+' tildados'+(l.length>3?" · "+(l.length-3)+" más":"")+'</div>'}
+async function ntFijar(id){const n=NT.find(x=>x.id===id);if(!n)return;const v=!n.fijada;n.fijada=v;pintar();
+ const r=await adm("nota_fijar",{id:id,fijada:v});if(!r.ok){n.fijada=!v;pintar();alert((r.j&&r.j.error)||"No se pudo guardar")}}
+async function ntTild(id,i){const n=NT.find(x=>x.id===id);if(!n||!n.lista||!n.lista[i])return;const ant=n.lista;n.lista=ant.map((x,k)=>k===i?{t:x.t,ok:!x.ok}:x);pintar();
+ const r=await adm("nota_lista",{id:id,lista:n.lista});if(!r.ok){n.lista=ant;pintar();alert((r.j&&r.j.error)||"No se pudo guardar")}}
+function ntChkModal(e){return '<div class="ntchkm"><span class="sub">Lista para tildar</span><ul class="ntchk">'+e.lista.map((x,i)=>'<li class="'+(x.ok?"ok":"")+'"><button type="button" aria-label="'+(x.ok?"Destildar":"Tildar")+'" onclick="NTE.lista['+i+'].ok=!NTE.lista['+i+'].ok;ntPintarModal()">'+(x.ok?"✓":"")+'</button><span>'+esc(x.t)+'</span><button type="button" class="ntchkx" aria-label="Sacar ítem" onclick="NTE.lista.splice('+i+',1);ntPintarModal()">✕</button></li>').join("")+'</ul>'+
+ '<div class="ntagr"><input id="ntitem" placeholder="Agregar un ítem" maxlength="300" onkeydown="if(event.key===&quot;Enter&quot;){event.preventDefault();ntItem()}"><button type="button" onclick="ntItem()">Agregar</button></div></div>'}
+function ntItem(){const i=document.getElementById("ntitem");const t=i?i.value.trim():"";if(!t||!NTE)return;if(NTE.lista.length>=100){NTE.err="Máximo 100 ítems por nota";ntPintarModal();return}NTE.lista.push({t:t,ok:false});ntPintarModal();const j=document.getElementById("ntitem");if(j)j.focus()}
 function ntLista(){const e=document.getElementById("ntls");if(e)e.innerHTML=ntListaHtml(ntFiltradas())}
 async function ntHecha(id){const n=NT.find(x=>x.id===id);if(!n)return;const v=!n.hecha;n.hecha=v;pintar();
  const r=await adm("nota_hecha",{id:id,hecha:v});if(!r.ok){n.hecha=!v;pintar();alert((r.j&&r.j.error)||"No se pudo guardar")}}
@@ -468,15 +484,15 @@ function ntWaPintar(){const per=ntPermiso(),tel=NTPUSH&&NTPUSH.telefonos>0;
   '<div class="opc" style="justify-content:flex-end;margin-top:12px"><button type="button" class="neg" onclick="ntWaCerrar()">Listo</button></div></div></div>'}
 function ntColFila(e){return '<div class="ntcolf"><span class="sub">Color</span>'+[""].concat(NTROT).map(k=>{const c=ntCol(k),sel=(e.color||"")===k;return '<button type="button" class="'+(sel?"sel":"")+'" style="background:'+c[1]+';border-color:'+(sel?"#111113":c[2])+'" onclick="NTE.color=&quot;'+k+'&quot;;ntPintarModal()">'+esc(c[0])+'</button>'}).join("")+'</div>'}
 async function ntBorrar(id){const n=NT.find(x=>x.id===id);if(!n||!confirm('¿Eliminar la nota "'+n.nombre+'"?'))return;const r=await adm("nota_borrar",{id:id});if(!r.ok){alert((r.j&&r.j.error)||"No se pudo eliminar");return}NT=NT.filter(x=>x.id!==id);ntToast("Nota eliminada")}
-function ntBorrador(n){return {id:n?n.id:null,nombre:n?n.nombre:"",contenido:n?n.contenido:"",fecha:n?n.fecha:null,hora:n?n.hora:null,rep:n&&n.fecha?n.rep:"nunca",wa:n?n.wa!==false:true,tel:n?n.tel!==false:true,personas:n?(n.personas||[]).map(p=>({tipo:p.tipo,id:p.id,nombre:p.nombre,wa:p.wa})):[],err:"",imgs:[],imgBorrar:[],imgCarga:!!(n&&n.imgs>0),color:n?ntColK(n):NTCSIG,color0:n?ntColK(n):NTCSIG}}
-const ntFirma=e=>JSON.stringify([e.nombre,e.contenido,e.fecha,e.hora,e.rep,e.wa,e.tel,e.personas.map(p=>p.tipo+p.id).sort(),(e.imgs||[]).filter(x=>!x.id).length,(e.imgBorrar||[]).length,e.color]);
+function ntBorrador(n){return {id:n?n.id:null,nombre:n?n.nombre:"",contenido:n?n.contenido:"",fecha:n?n.fecha:null,hora:n?n.hora:null,rep:n&&n.fecha?n.rep:"nunca",wa:n?n.wa!==false:true,tel:n?n.tel!==false:true,personas:n?(n.personas||[]).map(p=>({tipo:p.tipo,id:p.id,nombre:p.nombre,wa:p.wa})):[],err:"",imgs:[],imgBorrar:[],imgCarga:!!(n&&n.imgs>0),color:n?ntColK(n):NTCSIG,color0:n?ntColK(n):NTCSIG,lista:n&&Array.isArray(n.lista)?n.lista.map(x=>({t:x.t,ok:!!x.ok})):[],lista0:JSON.stringify(n&&Array.isArray(n.lista)?n.lista.map(x=>({t:x.t,ok:!!x.ok})):[])}}
+const ntFirma=e=>JSON.stringify([e.nombre,e.contenido,e.fecha,e.hora,e.rep,e.wa,e.tel,e.personas.map(p=>p.tipo+p.id).sort(),(e.imgs||[]).filter(x=>!x.id).length,(e.imgBorrar||[]).length,e.color,e.lista]);
 function ntNueva(){NTE=ntBorrador(null);NTORIG=ntFirma(NTE);NTSUB=null;ntPintarModal();setTimeout(()=>{const i=document.getElementById("ntnom");if(i)i.focus()},30)}
 function ntAbrir(id){const n=(NT||[]).find(x=>x.id===id);if(!n){if(!NT)NTABRIR=id;return}NTE=ntBorrador(n);NTORIG=ntFirma(NTE);NTSUB=null;ntPintarModal();if(NTE.imgCarga)ntImgsTraer(NTE)}
 function ntCerrar(){if(NTE&&ntFirma(NTE)!==NTORIG&&!confirm("Salir sin guardar?"))return;NTE=null;NTSUB=null;document.getElementById("capa").innerHTML="";try{if(location.pathname==="/notas"&&location.search)history.replaceState(null,"","/notas")}catch(_){}}
 function ntPintarModal(){const e=NTE;if(!e)return;
  let h='<div class="cmod ntfondo"><div class="ecard ntmod" onpaste="ntPegar(event)"><div class="nthead"><span class="ntch">Nota</span><input id="ntnom" class="ntnom" placeholder="Nombre" value="'+esc(e.nombre)+'" oninput="NTE.nombre=this.value" maxlength="200"><button type="button" class="ntx" aria-label="Cerrar" onclick="ntCerrar()">✕</button></div>'+
   '<div class="ntavisar"><span class="sub">Avisar a</span>'+e.personas.map((p,i)=>'<span class="ntchip">'+esc(p.nombre)+'<button type="button" aria-label="Sacar" onclick="NTE.personas.splice('+i+',1);ntPintarModal()">✕</button></span>').join("")+'<button type="button" onclick="ntSelAbrir()">+ Elegir persona</button></div>'+ntColFila(e)+
-  '<textarea id="ntcon" class="ntcon" placeholder="Escribí la nota…" oninput="NTE.contenido=this.value">'+esc(e.contenido)+'</textarea>'+ntImgsHtml(e)+
+  '<textarea id="ntcon" class="ntcon" placeholder="Escribí la nota…" oninput="NTE.contenido=this.value">'+esc(e.contenido)+'</textarea>'+ntChkModal(e)+ntImgsHtml(e)+
   (e.err?'<div class="ok">'+esc(e.err)+'</div>':'')+
   '<div class="ntpie"><button type="button" onclick="ntRecAbrir()">'+ntCampana+' '+(e.fecha&&e.hora?esc(ntRecTxt(e)):"Recordatorio")+'</button><button type="button" class="neg" onclick="ntGuardar()">Guardar</button></div></div></div>';
  if(NTSUB&&NTSUB.k==="sel")h+=ntSelHtml();if(NTSUB&&NTSUB.k==="img"&&e.imgs[NTSUB.i])h+='<div class="cmod ntver" onclick="NTSUB=null;ntPintarModal()"><img src="'+e.imgs[NTSUB.i].datos+'" alt="Imagen de la nota"><button type="button" class="ntx" aria-label="Cerrar">✕</button></div>';if(NTSUB&&NTSUB.k==="rec")h+=ntRecHtml();
@@ -485,13 +501,14 @@ async function ntGuardar(){const e=NTE;if(!e)return;
  if(e.fecha&&e.hora&&!e.personas.length){e.err="Elegí a quién avisar";ntPintarModal();return}
  const r=await adm("nota_guardar",{id:e.id,nombre:e.nombre,contenido:e.contenido,fecha:e.fecha||null,hora:e.hora||null,rep:e.fecha?e.rep:"nunca",wa:e.wa,tel:e.tel,personas:e.personas.map(p=>({tipo:p.tipo,id:p.id}))});
  if(!r.ok){e.err=(r.j&&r.j.error)||"No se pudo guardar";ntPintarModal();return}
- let fall=0;for(const id of e.imgBorrar){const x=await adm("nota_img_borrar",{id:id});if(!x.ok)fall++}
+ let fall=0,lf=0;for(const id of e.imgBorrar){const x=await adm("nota_img_borrar",{id:id});if(!x.ok)fall++}
  for(const im of e.imgs.filter(x=>!x.id)){const x=await adm("nota_img_agregar",{nota:r.j.id,datos:im.datos});if(x.ok&&x.j)im.id=x.j.id;else fall++}
  if(e.color!=null&&(e.id==null?e.color!==ntColK(r.j):e.color!==e.color0)){const x=await adm("nota_color",{id:r.j.id,color:e.color});if(x.ok)r.j.color=e.color;else fall++}
+ if(JSON.stringify(e.lista)!==e.lista0){const x=await adm("nota_lista",{id:r.j.id,lista:e.lista});if(x.ok&&x.j)r.j.lista=x.j.lista;else lf=1}
  if(e.id==null)ntSigColor();
  r.j.imgs=e.imgs.filter(x=>x.id).length;if(e.imgCarga)r.j.imgs=Math.max(r.j.imgs,(NT.find(x=>x.id===r.j.id)||{}).imgs||0);
  NTE=null;NTSUB=null;document.getElementById("capa").innerHTML="";try{if(location.pathname==="/notas"&&location.search)history.replaceState(null,"","/notas")}catch(_){};
- const i=NT.findIndex(x=>x.id===r.j.id);if(i>=0)NT.splice(i,1);NT.unshift(r.j);ntToast(fall?"Nota guardada, pero "+fall+(fall>1?" imágenes no se pudieron guardar":" imagen no se pudo guardar"):"Nota guardada")}
+ const i=NT.findIndex(x=>x.id===r.j.id);if(i>=0)NT.splice(i,1);NT.unshift(r.j);ntToast(lf?"Nota guardada, pero la lista para tildar no se pudo guardar":fall?"Nota guardada, pero "+fall+(fall>1?" imágenes no se pudieron guardar":" imagen no se pudo guardar"):"Nota guardada")}
 /* Imágenes en la nota (Ly 21/12): pegar, sacar foto o subir; se guardan con la nota y las ven todos los que ven la nota. */
 async function ntImgsTraer(e){const r=await adm("nota_imgs",{id:e.id});if(NTE!==e)return;e.imgCarga=false;if(r.ok&&Array.isArray(r.j))e.imgs=r.j.map(x=>({id:x.id,datos:x.datos}));else e.err="No se pudieron traer las imágenes";ntPintarModal()}
 function ntImgsHtml(e){let h='<div class="ntimgs">';
