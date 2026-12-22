@@ -58,6 +58,23 @@ async function rpc(env, token, fn, args) {
   return fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: env.SUPABASE_KEY, Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(args || {}) });
 }
 // Llama a la función con la sesión; si venció, la renueva una vez.
+/* Usuarios y permisos (Ly 22/12): crear usuario y cambiar clave, solo Total; lo hace la función panel-usuarios de Supabase. */
+async function usuAdmin(req, env) {
+  const c = cookies(req); let set = [];
+  if (!c.pn_at) return { status: 401 };
+  let b; try { b = await req.json(); } catch { return { status: 400, body: { error: "pedido inválido" } }; }
+  const call = t => fetch(`${env.SUPABASE_URL}/functions/v1/panel-usuarios`, { method: "POST", headers: { apikey: env.SUPABASE_KEY, Authorization: `Bearer ${t}`, "content-type": "application/json" }, body: JSON.stringify({ accion: b.accion, email: b.email, password: b.password, nombre: b.nombre, perfil: b.perfil }) });
+  let r = await call(c.pn_at);
+  if (r.status === 401 && c.pn_rt) {
+    const s = await auth(env, "refresh_token", { refresh_token: c.pn_rt });
+    if (!s) return { status: 401 };
+    set = sesionCookies(s); r = await call(s.access_token);
+  }
+  let j = {}; try { j = await r.json(); } catch {}
+  if (r.status === 401) return { status: 401, set };
+  if (!r.ok) return { status: r.status === 403 ? 403 : 400, body: { error: String(j.error || "no se pudo guardar").slice(0, 200) }, set };
+  return { status: 200, body: j, set };
+}
 async function conSesion(req, env, fn, args) {
   const c = cookies(req); let set = [];
   if (!c.pn_at) return { status: 401 };
@@ -135,6 +152,7 @@ export default {
     if (url.pathname === "/salir" && req.method === "POST") {
       return new Response(null, { status: 303, headers: [["location", "/"], ["set-cookie", ck("pn_at", "", 0)], ["set-cookie", ck("pn_rt", "", 0)]] });
     }
+    if (url.pathname === "/api/usuarios_admin" && req.method === "POST") return out(await usuAdmin(req, env));
     if (url.pathname === "/api/yo" && req.method === "GET") return out(await conSesion(req, env, "panel_yo", {}));
     if (url.pathname === "/api/vender" && req.method === "GET") return out(await conSesion(req, env, "panel_vender_datos", {}));
     if (url.pathname === "/api/ventas" && req.method === "GET") return out(await conSesion(req, env, "panel_ventas", { p_todas: url.searchParams.get("todas") === "1" }));

@@ -652,18 +652,38 @@ let US=null,USMSG="";const SECS=[["vender","Tienda"],["notas","Notas"],["stock",
 async function usCargar(){const r=await adm("usuarios_lista",{});US=r.ok&&Array.isArray(r.j)?r.j:[];if(!r.ok)USMSG=(r.j&&r.j.error)||"No se pudo traer la lista.";if(vista==="usuarios")pintar()}
 function usFecha(f){try{return new Date(f).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",timeZone:"America/Argentina/Cordoba"})}catch(_){return ""}}
 function pintarUsuarios(m){if(US===null){m.innerHTML='<p class="sub">Cargando usuarios…</p>';usCargar();return}const yoT=YO.perfil==="absoluta";
- let h='<h2>Usuarios y permisos</h2><div class="sub">Tildá lo que cada usuario puede usar; al destildar, pierde el acceso al instante.'+(yoT?"":" Solo Total puede cambiarlo.")+'</div>'+(USMSG?'<div class="ok" style="margin-top:10px">'+esc(USMSG)+'</div>':'');
+ let h='<div class="cbar"><h2>Usuarios y permisos</h2>'+(yoT?'<div class="tbtns"><button type="button" class="neg" onclick="ucAbrir(null)">Crear usuario</button></div>':'')+'</div>'+(yoT?'<div class="sub">Crear usuario y Cambiar clave no mandan ningún mail: la contraseña se la pasás vos a la persona.</div>':'')+'<div class="sub">Tildá lo que cada usuario puede usar; al destildar, pierde el acceso al instante.'+(yoT?"":" Solo Total puede cambiarlo.")+'</div>'+(USMSG?'<div class="ok" style="margin-top:10px">'+esc(USMSG)+'</div>':'');
  h+=US.map((u,i)=>{const tot=u.perfil==="absoluta",c=u.caja;let cj='<span class="sub">Caja: sin usuario propio (usa el PIN de la caja)</span>';
   if(c&&c.estado==="pendiente")cj='<span><b>Pidió usuario de caja</b> <span class="sub">'+esc(usFecha(c.pedido))+'</span></span>'+(yoT?'<span class="opc"><button type="button" class="neg" onclick="usCaja('+i+',&quot;alta&quot;,true)">Autorizar</button><button type="button" onclick="usCaja('+i+',&quot;alta&quot;,false)">Rechazar</button></span>':'');
   else if(c&&c.estado==="activo")cj='<span class="sub">Caja: usuario propio activo</span>';
   if(c&&c.recupero)cj+='<span><b>Pidió recuperar el PIN</b> <span class="sub">'+esc(usFecha(c.recupero))+'</span></span>'+(yoT?'<span class="opc"><button type="button" class="neg" onclick="usCaja('+i+',&quot;recupero&quot;,true)">Confirmar</button><button type="button" onclick="usCaja('+i+',&quot;recupero&quot;,false)">Rechazar</button></span>':'');
-  return '<section class="ecard uscard"><div class="ushead"><div><b>'+esc(u.nombre)+'</b><div class="sub">'+esc(u.email)+' · '+esc(PERF[u.perfil]||u.perfil)+'</div></div></div>'+
+  return '<section class="ecard uscard"><div class="ushead"><div><b>'+esc(u.nombre)+'</b><div class="sub">'+esc(u.email)+' · '+esc(PERF[u.perfil]||u.perfil)+(u.cuenta===false?' · <b>sin cuenta para entrar</b>':'')+'</div></div>'+(yoT&&!tot?'<button type="button" onclick="ucAbrir('+i+')">'+(u.cuenta===false?"Crear cuenta":"Cambiar clave")+'</button>':'')+'</div>'+
    (tot?'<div class="sub" style="margin-top:8px">Total: acceso a todo.</div>':u.perfil==="familia"?'<div class="sub" style="margin-top:8px">Familia: solo ve Notas privadas.</div>':'<div class="usgrid">'+SECS.map(s=>'<label class="uschk"><input type="checkbox" '+(u.secciones.includes(s[0])?"checked":"")+(yoT?"":" disabled")+' onchange="usTildar('+i+',&quot;'+s[0]+'&quot;,this.checked)"><span>'+s[1]+'</span></label>').join("")+'</div>')+
    '<div class="uscaja">'+cj+'</div></section>'}).join("");
- m.innerHTML=h}
+ m.innerHTML=h;if(UC)ucPintar()}
 async function usTildar(i,s,si){const u=US[i];if(!u)return;const r=await adm("usuario_seccion",{email:u.email,seccion:s,si:si});if(r.ok&&r.j&&Array.isArray(r.j.secciones)){u.secciones=r.j.secciones;USMSG=""}else USMSG=(r.j&&r.j.error)||"No se pudo guardar.";pintar()}
 async function usCaja(i,que,si){const u=US[i];if(!u)return;if(!si&&!confirm(que==="alta"?"¿Rechazar el pedido de usuario de caja de "+u.nombre+"?":"¿Rechazar el PIN nuevo de "+u.nombre+"?"))return;
  const r=await adm("caja_resolver",{email:u.email,que:que,si:si});USMSG=r.ok?(si?(que==="alta"?"Usuario de caja autorizado: ":"PIN nuevo confirmado: "):"Pedido rechazado: ")+u.nombre:((r.j&&r.j.error)||"No se pudo guardar.");US=null;await refrescarYo();usCargar()}
+/* Crear usuario y cambiar clave (Ly 22/12): solo Total; sin mails. */
+let UC=null;
+function ucAbrir(i){const u=i==null?null:US[i];UC={modo:u&&u.cuenta!==false?"clave":"crear",nuevo:!u,email:u?u.email:"",nombre:u&&u.nombre!==u.email?u.nombre:"",perfil:u?u.perfil:"",err:"",busy:false};ucPintar();setTimeout(()=>{const x=document.getElementById(UC&&UC.nuevo?"ucnom":"ucp1");if(x)x.focus()},30)}
+function ucCerrar(){UC=null;document.getElementById("capa").innerHTML=""}
+function ucPintar(){const e=UC;if(!e)return;const cl=e.modo==="clave";
+ document.getElementById("capa").innerHTML='<div class="cmod ntfondo"><div class="ecard ntmod"><div class="nthead"><b>'+(cl?"Cambiar clave":"Crear usuario")+'</b><button type="button" class="ntx" aria-label="Cerrar" onclick="ucCerrar()">✕</button></div>'+
+ (cl?'<p>'+esc(e.nombre||e.email)+' <span class="sub">'+esc(e.email)+'</span></p>':
+  '<label>Nombre</label><input id="ucnom" maxlength="80" value="'+esc(e.nombre)+'" oninput="UC.nombre=this.value">'+
+  (e.nuevo?'<label>Email</label><input id="ucmail" type="email" value="'+esc(e.email)+'" oninput="UC.email=this.value">':'<p class="sub">'+esc(e.email)+'</p>')+
+  (e.nuevo?'<label>Perfil</label><div class="opc">'+[["vendedor_a","Vendedor A"],["vendedor_b","Vendedor B"],["administrador","Administrador"],["familia","Familia"]].map(x=>'<button type="button" class="'+(e.perfil===x[0]?"sel":"")+'" onclick="UC.perfil=&quot;'+x[0]+'&quot;;ucPintar()">'+x[1]+'</button>').join("")+'</div>':''))+
+ '<label>Contraseña nueva (6 o más)</label><input id="ucp1" type="password" autocomplete="new-password"><label>Repetila</label><input id="ucp2" type="password" autocomplete="new-password">'+
+ '<p class="sub">No le llega ningún mail. Pasale vos la contraseña'+(cl?"; la anterior deja de servir.":".")+'</p>'+
+ (e.err?'<div class="ok">'+esc(e.err)+'</div>':'')+
+ '<div class="ntpie"><button type="button" onclick="ucCerrar()">Cerrar</button><button type="button" class="neg" '+(e.busy?"disabled":"")+' onclick="ucGuardar()">'+(e.busy?"Guardando…":(cl?"Cambiar clave":"Crear usuario"))+'</button></div></div></div>'}
+async function ucGuardar(){const e=UC;if(!e||e.busy)return;const g=id=>(document.getElementById(id)||{}).value||"";const p1=g("ucp1"),p2=g("ucp2");
+ if(e.modo==="crear"){e.nombre=e.nombre.trim();e.email=e.email.trim();if(!e.nombre){e.err="Falta el nombre";ucPintar();return}if(e.nuevo&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.email)){e.err="Email inválido";ucPintar();return}if(e.nuevo&&!e.perfil){e.err="Elegí el perfil";ucPintar();return}}
+ if(p1.length<6){e.err="La contraseña tiene que tener 6 caracteres o más";ucPintar();return}if(p1!==p2){e.err="Las dos contraseñas no son iguales";ucPintar();return}
+ e.busy=true;e.err="";ucPintar();const r=await postJ("/api/usuarios_admin",{accion:e.modo,email:e.email,password:p1,nombre:e.nombre,perfil:e.perfil});e.busy=false;
+ if(!r.ok){e.err=(r.j&&r.j.error)||"No se pudo guardar";ucPintar();const a=document.getElementById("ucp1");if(a)a.value=p1;const b=document.getElementById("ucp2");if(b)b.value=p2;return}
+ USMSG=(e.modo==="clave"?"Clave cambiada: ":"Usuario creado: ")+(e.nombre||e.email)+". No se mandó ningún mail.";UC=null;document.getElementById("capa").innerHTML="";US=null;usCargar()}
 function pDig(d){if(CPIN.length>=8)return;CPMSG="";CPIN+=d;pintar()}
 function pBor(){CPIN=CPIN.slice(0,-1);CPMSG="";pintar()}
 async function pEntrar(){if(CPIN.length<4||CBUSY)return;CBUSY=true;CPMSG="";pintar();const r=await adm("caja_abrir",{pin:CPIN});CBUSY=false;CPIN="";
