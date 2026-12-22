@@ -6,7 +6,38 @@ function loginPage(error) {
 ${error ? `<div class="err">${error}</div>` : ""}
 <form method="post" action="/entrar"><label>Email</label><input name="email" type="email" autocomplete="username" required>
 <label>Contraseña</label><input name="password" type="password" autocomplete="current-password" required>
-<button class="neg" type="submit" style="width:100%">Entrar</button></form></div>`);
+<button class="neg" type="submit" style="width:100%">Entrar</button></form>
+<p class="sub" style="margin-top:16px;text-align:center"><a href="/crear-cuenta">Crear mi cuenta</a> (solo si Ly ya te habilitó)</p></div>`);
+}
+/* Alta en el panel (Ly 22/12): solo para mails que Ly cargó en el panel y todavía no tienen cuenta. La contraseña la escribe la persona. */
+const escH = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function altaPage(error, ok, v) {
+  v = v || {};
+  if (ok) return page("Crear cuenta · De Todo Un Poquito", `<div class="login"><h1>De Todo Un Poquito</h1><div class="ok">${ok}</div><p style="margin-top:16px"><a href="/">Ir a entrar</a></p></div>`);
+  return page("Crear cuenta · De Todo Un Poquito", `<div class="login"><h1>Crear mi cuenta</h1><p class="sub">Solo para quien Ly ya habilitó en el panel.</p>
+${error ? `<div class="err">${error}</div>` : ""}
+<form method="post" action="/crear-cuenta"><label>Nombre</label><input name="nombre" autocomplete="name" maxlength="80" value="${escH(v.nombre || "")}" required>
+<label>Email</label><input name="email" type="email" autocomplete="username" value="${escH(v.email || "")}" required>
+<label>Contraseña (6 o más)</label><input name="password" type="password" autocomplete="new-password" minlength="6" required>
+<label>Repetí la contraseña</label><input name="password2" type="password" autocomplete="new-password" minlength="6" required>
+<button class="neg" type="submit" style="width:100%">Crear mi cuenta</button></form>
+<p class="sub" style="margin-top:16px;text-align:center"><a href="/">Ya tengo cuenta</a></p></div>`);
+}
+async function alta(req, env, url) {
+  const f = await req.formData();
+  const v = { nombre: String(f.get("nombre") || "").trim().slice(0, 80), email: String(f.get("email") || "").trim().toLowerCase() };
+  const pw = String(f.get("password") || ""), pw2 = String(f.get("password2") || "");
+  if (!v.nombre || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) return html(altaPage("Completá nombre y un email válido.", "", v), 400);
+  if (pw.length < 6) return html(altaPage("La contraseña tiene que tener 6 caracteres o más.", "", v), 400);
+  if (pw !== pw2) return html(altaPage("Las dos contraseñas no son iguales.", "", v), 400);
+  const okr = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/panel_alta_ok`, { method: "POST", headers: { apikey: env.SUPABASE_KEY, "content-type": "application/json" }, body: JSON.stringify({ p_email: v.email }) });
+  if (!okr.ok) return html(altaPage("No se pudo revisar el mail. Probá de nuevo en un rato.", "", v), 502);
+  if ((await okr.json()) !== true) return html(altaPage("Ese mail no está habilitado para el panel, o ya tiene cuenta. Si ya tiene cuenta, entrá con tu contraseña.", "", v), 403);
+  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/signup?redirect_to=${encodeURIComponent(url.origin + "/")}`, { method: "POST", headers: { apikey: env.SUPABASE_KEY, "content-type": "application/json" }, body: JSON.stringify({ email: v.email, password: pw, data: { nombre: v.nombre } }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return html(altaPage("No se pudo crear la cuenta: " + escH(j.msg || j.error_description || j.message || ("error " + r.status)), "", v), 400);
+  if (j.access_token) return new Response(null, { status: 303, headers: [["location", "/"], ...sesionCookies(j).map(x => ["set-cookie", x])] });
+  return html(altaPage("", "Listo. Te mandamos un mail a " + escH(v.email) + ". Tocá el link del mail para confirmar la cuenta y después entrá acá con tu mail y tu contraseña."));
 }
 function appPage() {
   return page("De Todo Un Poquito · Panel", `<div class="app"><aside class="nav" id="nav"><div class="marca">De Todo Un Poquito</div><div class="yo" id="quien"></div><form method="post" action="/salir" class="salirf"><button class="salir">Salir</button></form><div class="ntit">Menú</div><nav id="tabs"></nav></aside><div class="navfondo" onclick="navAbre(0)"></div>
@@ -99,6 +130,8 @@ export default {
       if (!t.ok) return html(loginPage("Ese usuario todavía no tiene un perfil en el panel."), 403);
       return new Response(null, { status: 303, headers: [["location", "/"], ...sesionCookies(s).map(x => ["set-cookie", x])] });
     }
+    if (url.pathname === "/crear-cuenta" && req.method === "GET") return html(altaPage(""));
+    if (url.pathname === "/crear-cuenta" && req.method === "POST") return alta(req, env, url);
     if (url.pathname === "/salir" && req.method === "POST") {
       return new Response(null, { status: 303, headers: [["location", "/"], ["set-cookie", ck("pn_at", "", 0)], ["set-cookie", ck("pn_rt", "", 0)]] });
     }
