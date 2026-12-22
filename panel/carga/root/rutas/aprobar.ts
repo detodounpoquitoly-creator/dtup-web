@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { usuarioActual } from "@/lib/supabase/server";
-import { descuentoGeneral, descuentoRenglones, totalCuadre } from "@/lib/comprobante-cuadre";
+import { cuadreTotal, descuentoRenglones } from "@/lib/comprobante-cuadre";
 import { previaCostos, renglonesConCosto, type RenglonCosto } from "@/lib/previa-costos";
 
 // Aprobar único (paso 3): todos los botones de aprobar llegan acá y la única función que aplica efectos es
@@ -131,17 +131,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // Cuadre: subtotal − descuento general + IVA + percepciones = total (solo si imputa a cuenta corriente).
   if (cta && !esTransferencia) {
-    let general = 0;
-    if (comp.descuento != null) {
-      const dtos = await sb.from("items_compra").select("cantidad,precio_unitario,descuento_pct").eq("id_comprobante", idComp);
-      if (dtos.error) return NextResponse.json({ error: dtos.error.message }, { status: 500 });
-      general = descuentoGeneral(comp.descuento, descuentoRenglones(dtos.data ?? []));
-    }
-    const calc = totalCuadre({
-      subtotal: Number(comp.subtotal), descuentoGeneral: general, iva: Number(comp.total_iva),
-      percepciones: Number(comp.perc_iibb ?? 0) + Number(comp.perc_iva ?? 0),
+    const dtos = await sb.from("items_compra").select("cantidad,precio_unitario,descuento_pct").eq("id_comprobante", idComp);
+    if (dtos.error) return NextResponse.json({ error: dtos.error.message }, { status: 500 });
+    // Descuento vacío: acepta subtotal neto o subtotal bruto menos el descuento de los renglones (ver cuadreTotal).
+    const cu = cuadreTotal({
+      subtotal: Number(comp.subtotal), escrito: comp.descuento == null ? null : Number(comp.descuento),
+      enRenglones: descuentoRenglones(dtos.data ?? []), iva: Number(comp.total_iva),
+      percepciones: Number(comp.perc_iibb ?? 0) + Number(comp.perc_iva ?? 0), total: Number(comp.total_comprobante),
     });
-    if (Math.abs(calc - Number(comp.total_comprobante)) > 1) {
+    if (!cu.ok) {
       return NextResponse.json({ error: "No cuadra: subtotal − descuento general + IVA + percepciones no es igual al total. Guardá los importes y revisalos." }, { status: 422 });
     }
   }

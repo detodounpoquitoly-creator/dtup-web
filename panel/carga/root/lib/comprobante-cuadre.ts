@@ -23,6 +23,21 @@ export const descuentoGeneral = (escrito: number | null | undefined, enRenglones
 export const totalCuadre = (c: { subtotal: number; descuentoGeneral: number; iva: number; percepciones: number }) =>
   r2(c.subtotal - c.descuentoGeneral + c.iva + c.percepciones);
 
+// Ly 21/12 (comprobante 1030, Raza): hay papeles cuyo subtotal es BRUTO (los renglones traen el importe sin el
+// descuento y el descuento se resta después). Con el campo Descuento vacío, el cuadre acepta las dos lecturas:
+// subtotal ya neto (como siempre) o subtotal bruto menos el descuento de los renglones, y avisa cuál usó.
+// El total que se imputa a la cuenta corriente sigue siendo el del papel: esto solo decide si cuadra.
+export function cuadreTotal(c: { subtotal: number; escrito: number | null | undefined; enRenglones: number; iva: number; percepciones: number; total: number }, tol = 1) {
+  const general = descuentoGeneral(c.escrito, c.enRenglones);
+  const calc = totalCuadre({ subtotal: c.subtotal, descuentoGeneral: general, iva: c.iva, percepciones: c.percepciones });
+  if (Math.abs(calc - c.total) <= tol || c.escrito != null || !(c.enRenglones > 0)) {
+    return { calc, descuento: general, ok: Math.abs(calc - c.total) <= tol, restaRenglones: false };
+  }
+  const alt = totalCuadre({ subtotal: c.subtotal, descuentoGeneral: c.enRenglones, iva: c.iva, percepciones: c.percepciones });
+  if (Math.abs(alt - c.total) <= tol) return { calc: alt, descuento: c.enRenglones, ok: true, restaRenglones: true };
+  return { calc, descuento: general, ok: false, restaRenglones: false };
+}
+
 // Bonificación: renglón con Dto ≥ 90% (mismo umbral que DTO_SIN_COSTO en lib/costo-renglon.ts).
 // Acepta las dos formas de renglón que conviven (pantalla: importe/dto; base y scripts: importe_total/descuento_pct).
 export const DTO_BONIFICACION = 90;
