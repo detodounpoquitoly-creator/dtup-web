@@ -225,6 +225,9 @@ export default {
         aviso_resp: () => Number.isInteger(b.id) && ["posponer", "hecho"].includes(b.accion) && ["panel_nota_aviso_responder", { p_id: b.id, p_accion: b.accion }],
         push_guardar: () => txt(b.endpoint, 1000) && txt(b.p256dh, 200) && txt(b.auth, 100) && ["panel_push_guardar", { p_endpoint: b.endpoint, p_p256dh: b.p256dh, p_auth: b.auth }],
         push_estado: () => ["panel_push_estado", {}],
+        nota_color: () => Number.isInteger(b.id) && ["", "amarillo", "celeste", "verde", "rosa", "naranja", "violeta", "gris"].includes(b.color) && ["panel_nota_color", { p_id: b.id, p_color: b.color }],
+        nota_hecha: () => Number.isInteger(b.id) && typeof b.hecha === "boolean" && ["panel_nota_hecha", { p_id: b.id, p_hecha: b.hecha }],
+        nota_color_sig: () => ["panel_notas_color_sig", {}],
         mi_wa: () => txt(b.wa || "", 40) && ["panel_mi_whatsapp", { p_wa: b.wa || "" }],
         escaner: () => /^[A-Za-z0-9._-]{1,50}$/.test(String(b.c || "")) && ["panel_escaner", { p_c: String(b.c) }]
       };

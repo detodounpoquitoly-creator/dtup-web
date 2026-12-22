@@ -158,3 +158,26 @@
 .tpficha{max-width:760px;width:100%;max-height:88vh;overflow-y:auto}.tpficha h3{margin:16px 0 6px;font-size:15px}.tpcab{display:flex;gap:12px;align-items:flex-start}.tpcab>div{flex:1;min-width:0}.tpcab img{width:64px;height:64px;object-fit:contain;border-radius:10px;border:1px solid #e4e4e7;background:#fff}
 .tpkv{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px}.tpkv>div{display:flex;flex-direction:column;border-bottom:1px solid #f4f4f5;padding:4px 0;min-width:0}.tpkv span{font-size:12px;color:#71717a}.tpkv b{font-weight:600;overflow-wrap:anywhere}
 .tprel{display:flex;flex-wrap:wrap;gap:6px}.tprel button{text-align:left}
+.nts{container-type:inline-size}.nts .cbar h2{margin:0}
+.ntbw{position:relative;background:#fff;color:#111113;border:1px solid #d4d4d8;border-radius:999px;padding:9px 16px;font-weight:600}.tbtns .ntbw{background:#fff;color:#111113;border-color:#d4d4d8}
+.ntpto{position:absolute;top:-3px;right:-3px;width:12px;height:12px;border-radius:50%;background:#f97316;border:2px solid #fff}
+.ntq2{width:100%;border-radius:999px;padding:11px 16px;margin:4px 0 12px;font-size:16px}
+.ntchips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:4px;-webkit-overflow-scrolling:touch}.ntchips button{white-space:nowrap;flex:0 0 auto;border-radius:999px;padding:7px 14px;font-size:15px;background:#fff;color:#111113}
+.ntchips button.sel,.ntcolf button.sel{border:3px solid #111113;font-weight:700;padding:5px 12px;color:#111113}.ntchips button.sel:not([style]){background:#fff}
+.ntgrid{background:#f4f4f5;border-radius:16px;padding:28px 14px 14px;display:grid;grid-template-columns:1fr;gap:32px 16px;margin-top:6px}
+@container (min-width:560px){.ntgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:860px){.ntgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ntgrid .ntvacio{grid-column:1/-1;border:none;background:transparent}
+.ntk{position:relative;border:1px solid #e4e4e7;border-radius:14px;padding:16px 14px 12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;transition:opacity .2s;color:#111113}
+.ntk:hover,.ntk:active,.ntk:focus-visible{outline:3px solid #8b5cf6;outline-offset:-1px}
+.ntk.hecha{opacity:.5}
+.ntpin{position:absolute;top:-20px;left:50%;transform:translateX(-50%);width:30px;height:34px;pointer-events:none}
+.ntkt{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.ntcaja{width:30px;height:30px;border-radius:8px;border:2px solid #52525b;background:#fff;color:#111113;display:grid;place-items:center;padding:0;font-weight:700;font-size:17px;line-height:1}
+.nttacho{width:36px;height:32px;border-radius:8px;background:#fff;border:1px solid #d4d4d8;padding:0;display:grid;place-items:center}
+.ntk h3{margin:0 0 4px;font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+.ntkc{white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;color:#27272a;margin-bottom:8px;overflow-wrap:anywhere}
+.ntked{font-size:14px;color:#3f3f46;margin-bottom:8px}
+.ntetqs{display:flex;flex-wrap:wrap;gap:6px}.ntetq{background:#fff;border:1px solid #d4d4d8;border-radius:999px;padding:3px 10px;font-size:14px;color:#18181b}
+.ntcolf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px}.ntcolf button{border-radius:999px;padding:7px 14px;font-size:14px;color:#111113}
+.ntwav{max-width:560px;width:100%}.ntwav .ntbar{margin:12px 0 0}
