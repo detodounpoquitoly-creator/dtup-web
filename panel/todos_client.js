@@ -1,6 +1,6 @@
 /* ===== Todos los productos (Ly 22/12): solo perfil absoluta. Todos los estados y todos los datos de cada producto,
    "así no hay información que yo no pueda ver". Solo muestra: no cambia nada. ===== */
-let TPV="productos",TPM=null,TP=null,TPQ="",TPE="",TPR="",TPN=0,TPF=null,TPFERR="";
+let TPC={},TPCN="",TPV="productos",TPM=null,TP=null,TPQ="",TPE="",TPR="",TPN=0,TPF=null,TPFERR="";
 const TPLOTE=100;
 const TP_EST=["ACTIVO","PENDIENTE","INACTIVO","BAJA","BORRADO"];
 const TP_REV=[
@@ -14,8 +14,9 @@ const TP_REV=[
  ["sin_foto","Sin foto",p=>!p.img],
  ["vto","Con vencimiento",p=>!!p.vto],
  ["ins","Insumos",p=>p.ins],
- ["web_no","No visibles en la web",p=>!p.web]];
-async function tpCargar(){const r=await adm("todos_lista",{});TP=r.ok&&Array.isArray(r.j)?r.j:{error:(r.j&&r.j.error)||"No se pudieron traer los productos."};
+ ["web_no","No visibles en la web",p=>!p.web],
+ ["corr","Corregidos",p=>!!TPC[p.id]]];
+async function tpCargar(){const rc=await adm("correcciones_lista",{});TPC={};if(rc.ok&&Array.isArray(rc.j))rc.j.forEach(c=>{if(!TPC[c.id])TPC[c.id]=c});const r=await adm("todos_lista",{});TP=r.ok&&Array.isArray(r.j)?r.j:{error:(r.j&&r.j.error)||"No se pudieron traer los productos."};
  if(Array.isArray(TP))TP.forEach(p=>{p.k=vnorm(p.n+" "+(p.m||"")+" "+(p.c||"")+" "+(p.cod||"")+" "+(p.ean||"")+" "+p.id+" "+(p.pv||"")+" "+(p.pn||""))});if(vista==="todos")pintar()}
 function tpFiltrados(){const ws=vnorm(TPQ).split(" ").filter(Boolean);const rv=TP_REV.find(x=>x[0]===TPR);
  return TP.filter(p=>(!TPE||p.e===TPE)&&(!rv||rv[2](p))&&ws.every(w=>p.k.indexOf(w)>=0))}
@@ -42,7 +43,7 @@ function tpMas(l){l=l||tpFiltrados();const b=document.getElementById("tpb");if(!
  if(mb)mb.innerHTML=TPN<l.length?'<button type="button" onclick="tpMas()">Ver '+Math.min(TPLOTE,l.length-TPN)+' más (faltan '+(l.length-TPN)+')</button>':''}
 function tpFila(p){const nota=[];if(p.ins)nota.push("Insumo");if(p.dup)nota.push("Desactivado por duplicado");
  const rel=p.fr?(p.pa!=null?'Fracción de '+esc(p.pn||("#"+p.pa))+' <span class="tpe tpe'+esc(p.pe||"x")+'">'+esc(tpEstN(p.pe))+'</span>':'Fracción sin padre'):(p.nh>0?p.nh+(p.nh===1?" fracción":" fracciones"):"—");
- return '<tr class="tpr'+(p.e!=="ACTIVO"?" tpno":"")+'" onclick="tpAbrir('+p.id+')"><td>'+p.id+'</td><td><span class="tpe tpe'+esc(p.e||"x")+'">'+esc(tpEstN(p.e))+'</span></td><td><b>'+esc(p.n)+'</b><div class="sub">'+esc([p.m,p.c,p.cod].filter(Boolean).join(" · "))+(nota.length?' · '+nota.join(" · "):'')+'</div></td><td>'+rel+'</td><td class="n">'+(p.s==null?"—":esc(Number(p.s)))+'</td><td class="n">'+pesos(p.pub)+'</td><td class="n">'+pesos(p.rev)+'</td><td class="n">'+pesos(p.cost)+'</td><td>'+esc(p.pv||"—")+'</td><td>'+(p.vto?fVto(p.vto):"—")+'</td><td>'+(p.web?"Sí":"No")+'</td><td>'+(p.fa?fechaHora(p.fa):"—")+'</td></tr>'}
+ return '<tr class="tpr'+(p.e!=="ACTIVO"?" tpno":"")+'" onclick="tpAbrir('+p.id+')"><td>'+p.id+'</td><td><span class="tpe tpe'+esc(p.e||"x")+'">'+esc(tpEstN(p.e))+'</span></td><td><b>'+esc(p.n)+'</b><div class="sub">'+esc([p.m,p.c,p.cod].filter(Boolean).join(" · "))+(nota.length?' · '+nota.join(" · "):'')+'</div>'+(p.e!=="ACTIVO"?'<div class="tpmot">'+esc(tpMotivos(p).map(x=>x[0]).join(" · "))+'</div>':(TPC[p.id]?'<div class="tpmot ok">Corregido '+esc(fechaHora(TPC[p.id].fecha))+'</div>':''))+'</td><td>'+rel+'</td><td class="n">'+(p.s==null?"—":esc(Number(p.s)))+'</td><td class="n">'+pesos(p.pub)+'</td><td class="n">'+pesos(p.rev)+'</td><td class="n">'+pesos(p.cost)+'</td><td>'+esc(p.pv||"—")+'</td><td>'+(p.vto?fVto(p.vto):"—")+'</td><td>'+(p.web?"Sí":"No")+'</td><td>'+(p.fa?fechaHora(p.fa):"—")+'</td></tr>'}
 /* Ficha completa: todas las columnas del producto y todo lo relacionado. */
 const TP_LBL={id_producto:"ID",codigo_interno:"Código interno",nombre:"Nombre",categoria:"Categoría",tiene_iva:"Tiene IVA",es_fraccion:"Es fracción",tipo_fraccion:"Tipo de fracción",stock_actual:"Stock actual",stock_minimo:"Stock mínimo",estado:"Estado",fecha_alta:"Fecha de alta",fecha_actualizacion:"Última actualización",marca:"Marca",descripcion:"Descripción",imagen_url:"Imagen",visible_web:"Visible en la web",usuario_actualizacion:"Actualizado por",precio_referencia:"Precio de referencia",imagen_url_opcion:"Imagen opcional",imagen_intentada_at:"Búsqueda de imagen",fuente_url:"Página de origen",imagen_intentos:"Intentos de imagen",stock_confirmado_at:"Stock confirmado",id_producto_padre:"ID del padre",cantidad_fraccion:"Cantidad de la fracción",percepcion_pct:"Percepción %",retencion_pct:"Retención %",codigo_ean:"Código de barras",descuento_pct:"Descuento 1 %",es_insumo:"Es insumo",ingresos_base:"Ingresos base",ingresos_base_hasta:"Ingresos base hasta",vencimiento:"Vencimiento",stock_referencia:"Stock de referencia",seccion:"Sección",costo_base:"Costo base",iva_pct:"IVA %",receta_id_producto:"Receta: producto",receta_pct:"Receta %",receta_cantidad:"Receta: cantidad",id_proveedor:"ID del proveedor",descuento_02_pct:"Descuento 2 %",descuento_03_pct:"Descuento 3 %",
  id_precio:"ID del precio",costo_unitario:"Costo unitario",margen_publico:"Margen público %",precio_publico:"Precio público",margen_reventa:"Margen reventa %",precio_reventa:"Precio reventa",
@@ -61,11 +62,12 @@ function tpLista(a){if(!a||!a.length)return '<p class="sub">No tiene.</p>';const
  return '<div style="overflow:auto"><table><thead><tr>'+ks.map(k=>'<th>'+esc(TP_LBL[k]||k.replace(/_/g," "))+'</th>').join("")+'</tr></thead><tbody>'+a.map(r=>'<tr>'+ks.map(k=>'<td>'+tpVal(k,r[k])+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>'}
 async function tpAbrir(id){TPF={id:id,d:null};TPFERR="";tpFicha();const r=await adm("todos_ficha",{id:id});if(!TPF||TPF.id!==id)return;
  if(r.ok&&r.j)TPF.d=r.j;else TPFERR=(r.j&&r.j.error)||"No se pudo traer el producto.";tpFicha()}
-function tpCerrar(){TPF=null;document.getElementById("capa").innerHTML=""}
+function tpCerrar(){TPF=null;TPCN="";document.getElementById("capa").innerHTML=""}
 function tpFicha(){if(!TPF)return;const d=TPF.d,p=d&&d.producto;let h='<div class="cmod" onclick="if(event.target===this)tpCerrar()"><div class="ecard skmod tpficha">';
  if(!d){h+=(TPFERR?'<p class="ok">'+esc(TPFERR)+'</p>':'<p class="sub">Cargando…</p>')+'<div class="opc" style="justify-content:flex-end"><button type="button" onclick="tpCerrar()">Cerrar</button></div></div></div>';document.getElementById("capa").innerHTML=h;return}
  const img=p.imagen_url||p.imagen_url_opcion;
  h+='<div class="tpcab">'+(img?'<img src="'+esc(img)+'" alt="">':'')+'<div><b>'+esc(p.nombre)+'</b><div class="sub">ID '+p.id_producto+' · <span class="tpe tpe'+esc(p.estado)+'">'+esc(tpEstN(p.estado))+'</span>'+(d.duplicado?' · Desactivado por duplicado':'')+'</div></div><button type="button" onclick="tpCerrar()">Cerrar</button></div>';
+ h+=tpCorrHtml(p);
  if(d.padre)h+='<h3>Padre</h3><div class="tprel"><button type="button" onclick="tpAbrir('+d.padre.id+')">'+esc(d.padre.n)+' <span class="tpe tpe'+esc(d.padre.e)+'">'+esc(tpEstN(d.padre.e))+'</span> <span class="sub">Stock '+esc(d.padre.s==null?"—":Number(d.padre.s))+'</span></button></div>';
  else if(p.es_fraccion)h+='<h3>Padre</h3><p class="sub">Es fracción pero no tiene padre cargado.</p>';
  if(d.hijos&&d.hijos.length)h+='<h3>Fracciones</h3><div class="tprel">'+d.hijos.map(x=>'<button type="button" onclick="tpAbrir('+x.id+')">'+esc(x.n)+' <span class="tpe tpe'+esc(x.e)+'">'+esc(tpEstN(x.e))+'</span> <span class="sub">Stock '+esc(x.s==null?"—":Number(x.s))+'</span></button>').join("")+'</div>';
@@ -90,3 +92,33 @@ async function tpMargGuardar(id){const el=document.getElementById("tpm"+id),msg=
  if(msg)msg.textContent="Guardando…";const r=await adm("margen_guardar",{id:id,margen:v});
  if(!(r.ok&&r.j)){if(msg)msg.textContent="No se guardó: "+((r.j&&r.j.error)||"error");el.value=String(Number(x.margen)).replace(".",",");return}
  x.margen=r.j.margen;el.value=String(Number(r.j.margen)).replace(".",",");if(msg)msg.textContent="Guardado ✓"}
+
+/* Corregir y activar (Ly 22/12): por qué no está activo, cómo corregirlo, y dejarlo activo marcado como corregido. Solo Total. */
+function tpMotivos(p){const m=[],fa=p.fa?fVto(String(p.fa).slice(0,10)):"",est=tpEstN(p.e).toLowerCase();
+ m.push(["No tiene motivo guardado: quedó "+est+(fa?" desde el "+fa:""),p.e==="PENDIENTE"?"Venía así del sistema anterior. Revisá lo de abajo y, si está bien, dejalo activo.":"Revisá lo de abajo y, si lo seguís vendiendo, dejalo activo."]);
+ if(p.fr&&p.pa!=null&&p.pe!=="ACTIVO")m.push(["Es fracción y su padre ("+(p.pn||"#"+p.pa)+") está "+tpEstN(p.pe).toLowerCase(),"Corregí y activá primero el padre."]);
+ if(p.fr&&p.pa==null)m.push(["Es fracción pero no tiene padre","Hay que asignarle el padre, o dejarlo como producto entero."]);
+ if(p.fr&&Number(p.s||0)!==0)m.push(["Es fracción y tiene stock guardado ("+Number(p.s)+")","Las fracciones no llevan stock propio: el stock va en el padre."]);
+ if(!p.fr&&Number(p.s||0)>0)m.push(["Tiene stock ("+Number(p.s)+") pero no aparece en la tienda ni en Stock rápido","Si lo seguís vendiendo, dejalo activo."]);
+ if(!p.pv)m.push(["No tiene proveedor","Después de activarlo, asignale el proveedor en Stock rápido."]);
+ if(p.cost==null||Number(p.cost)===0)m.push(["No tiene costo","Cargá un comprobante o la lista del proveedor que lo traiga."]);
+ if(p.pub==null||Number(p.pub)===0)m.push(["No tiene precio público","Cargale el precio antes de venderlo."]);
+ if(p.dup)m.push(["Está desactivado por duplicado","Si no es duplicado, dejalo activo."]);
+ if(Array.isArray(TP)){const nn=vnorm(p.n).trim(),o=TP.find(q=>q.id!==p.id&&q.e==="ACTIVO"&&vnorm(q.n).trim()===nn);if(o)m.push(["Hay un producto activo con el mismo nombre (ID "+o.id+")","Puede ser duplicado: revisá cuál queda y desactivá el otro por duplicado."])}
+ if(m.length===1)m.push(["No encontré problemas en sus datos","Podés dejarlo activo."]);
+ return m}
+function tpCorrHtml(p){const c=TPC[p.id_producto],t=Array.isArray(TP)&&TP.find(x=>x.id===p.id_producto);
+ if(p.estado==="ACTIVO")return c?'<div class="tpcorr ok"><b>Corregido</b><div class="sub">'+esc(fechaHora(c.fecha))+' por '+esc(c.por)+' · antes estaba '+esc(tpEstN(c.antes).toLowerCase())+(c.nota?' · '+esc(c.nota):'')+'</div></div>':'';
+ const ms=t?tpMotivos(t):[["No tiene motivo guardado",""]];
+ return '<div class="tpcorr"><h3 style="margin-top:0">Por qué no está activo y cómo corregirlo</h3><ol>'+ms.map(x=>'<li><b>'+esc(x[0])+'</b>'+(x[1]?'<div class="sub">'+esc(x[1])+'</div>':'')+'</li>').join("")+'</ol>'+
+ '<label>Qué corregiste (opcional)</label><input id="tpcn" maxlength="500" value="'+esc(TPCN)+'" oninput="TPCN=this.value" placeholder="Ej.: revisé el nombre y el stock">'+
+ (TPF&&TPF.err?'<div class="ok">'+esc(TPF.err)+'</div>':'')+
+ '<button type="button" class="neg" style="width:100%;margin-top:10px;padding:12px" '+(TPF&&TPF.busy?"disabled":"")+' onclick="tpCorregir('+p.id_producto+')">'+(TPF&&TPF.busy?"Guardando…":"Dejar activo y marcar corregido")+'</button>'+
+ '<div class="sub" style="margin-top:6px">Pasa a Activo: aparece en la tienda y en Stock rápido. Queda anotado con la fecha y tu usuario.</div></div>'}
+async function tpCorregir(id){if(!TPF||TPF.busy)return;const t=Array.isArray(TP)&&TP.find(x=>x.id===id);if(!t)return;
+ if(t.e==="BORRADO"&&!confirm("Este producto está Borrado. ¿Dejarlo activo igual?"))return;
+ TPF.busy=true;TPF.err="";tpFicha();const r=await adm("prod_corregir",{id:id,nota:TPCN,motivos:tpMotivos(t).map(x=>x[0])});TPF.busy=false;
+ if(!r.ok||!r.j){TPF.err=(r.j&&r.j.error)||"No se pudo guardar";tpFicha();return}
+ t.e="ACTIVO";TPC[id]={id:id,antes:r.j.antes,nota:r.j.nota,fecha:r.j.fecha,por:(YO&&YO.nombre)||"vos"};TPCN="";
+ Array.isArray(TP)&&TP.forEach(q=>{if(q.pa===id)q.pe="ACTIVO"});
+ if(TPF.d&&TPF.d.producto)TPF.d.producto.estado="ACTIVO";if(vista==="todos")pintar();tpFicha()}

@@ -1,0 +1,1 @@
+-- Todos los productos (Ly 22/12): tabla panel_producto_correcciones; panel_producto_corregir(p_id, p_nota, p_motivos) deja ACTIVO y anota (solo Total, auditoría PRODUCTOS/CORREGIR_ACTIVAR); panel_correcciones_lista().
