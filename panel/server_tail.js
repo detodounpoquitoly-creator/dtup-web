@@ -172,6 +172,11 @@ export default {
         prod_imagen: () => Number.isInteger(b.id) && txt(b.url, 1000) && /^https:\/\/\S+$/.test(b.url) && ["panel_producto_imagen", { p_id: b.id, p_url: b.url }],
         prod_proveedor: () => Number.isInteger(b.id) && Number.isInteger(b.prov) && ["panel_producto_proveedor", { p_id: b.id, p_prov: b.prov }],
         prod_vencimiento: () => Number.isInteger(b.id) && (b.fecha === null || (typeof b.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.fecha))) && ["panel_producto_vencimiento", { p_id: b.id, p_fecha: b.fecha }],
+        priv_lista: () => ["panel_privadas_lista", {}],
+        priv_guardar: () => (b.id === null || Number.isInteger(b.id)) && txt(b.nombre || "", 200) && txt(b.contenido || "", 20000) && (b.color == null || ["", "amarillo", "celeste", "verde", "rosa", "naranja", "violeta", "gris"].includes(b.color))
+          && ["panel_privada_guardar", { p_id: b.id, p_nombre: b.nombre || "", p_contenido: b.contenido || "", p_color: b.color == null ? null : b.color }],
+        priv_borrar: () => Number.isInteger(b.id) && ["panel_privada_borrar", { p_id: b.id }],
+        priv_hecha: () => Number.isInteger(b.id) && typeof b.hecha === "boolean" && ["panel_privada_hecha", { p_id: b.id, p_hecha: b.hecha }],
         todos_lista: () => ["panel_todos_productos", {}],
         margenes_lista: () => ["panel_margenes_lista", {}],
         margen_guardar: () => Number.isInteger(b.id) && num(b.margen) && b.margen >= 0 && b.margen <= 1000 && ["panel_margen_guardar", { p_id: b.id, p_margen: b.margen }],
@@ -254,6 +259,11 @@ export default {
     }
     if (url.pathname === "/" && req.method === "GET") return cookies(req).pn_at ? html(appPage()) : html(loginPage(""));
     if (url.pathname === "/notas" && req.method === "GET") return cookies(req).pn_at ? html(appPage()) : html(loginPage(""));
+    // Foto de perfil de Sole (imagen que eligió Ly, 22/12). Solo con sesión del panel.
+    if (url.pathname === "/avatar/sole.jpg" && req.method === "GET") {
+      if (!cookies(req).pn_at) return new Response("", { status: 401 });
+      return new Response(Uint8Array.from(atob(AVATAR_SOLE), c => c.charCodeAt(0)), { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
+    }
     if (url.pathname === "/sw.js" && req.method === "GET") return new Response(SW_JS, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-cache", "service-worker-allowed": "/" } });
     if (url.pathname === "/manifest.webmanifest" && req.method === "GET") return new Response(JSON.stringify({ name: "De Todo Un Poquito · Panel", short_name: "DTUP Panel", start_url: "/", scope: "/", display: "standalone", background_color: "#ffffff", theme_color: "#111113", icons: [{ src: "/logo.png", sizes: "512x512", type: "image/png", purpose: "any" }] }), { headers: { "content-type": "application/manifest+json", "cache-control": "public, max-age=3600" } });
     return new Response("No encontrado", { status: 404 });
@@ -262,6 +272,7 @@ export default {
 };
 
 /* ===== Notas: revisor cada 1 minuto (Ly 21/12). WhatsApp queda pendiente de conexión: no se envía. ===== */
+const AVATAR_SOLE = "__AVATAR_SOLE__";
 const SW_JS = `self.addEventListener("install",e=>self.skipWaiting());
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("push",e=>{let d={};try{d=e.data?e.data.json():{}}catch(x){}

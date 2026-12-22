@@ -2,7 +2,7 @@ let YO=null,V=null,vista="vender",vq="",vsec="",vtipo="publico",vmedio=null,CAR=
 let HIJOS={},ESHIJO={},SECP={},CONT={},LISTA=[],NV=0,OBS=null,ABIERTO=false,MENU=false,ACORD={};
 const LOTE=40;
 const VEST=[["CONFIRMADA","Registrada"],["ENTREGADA","Entregada"],["ENVIADA","Enviada"],["ANULADA","Anulada"]];
-const PERF={absoluta:"Total",administrador:"Administrador",vendedor_a:"Vendedor A",vendedor_b:"Vendedor B"};
+const PERF={absoluta:"Total",administrador:"Administrador",vendedor_a:"Vendedor A",vendedor_b:"Vendedor B",familia:"Familia"};
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pesos=v=>{if(v==null)return "—";const n=Number(v),d=Number.isInteger(n)?0:2;return "$ "+n.toLocaleString("es-AR",{minimumFractionDigits:d,maximumFractionDigits:d})};
 const vnorm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ");
@@ -41,10 +41,10 @@ function secDeClave(k){if(SKEYS.indexOf(k)<1||k==="fraccionados")return null;if(
 function calcSec(p){const pad=p.fr&&p.pa!=null?V.map[p.pa]:null;const fija=secDeClave(p.sec)||(pad?secDeClave(pad.sec):null);if(fija)return fija;
  let s=seccionesDe(p);if(pad){const sub=subFracPadre(pad.n);s=Array.from(new Set((sub?["alimentos",sub]:[]).concat(s.filter(x=>x.indexOf("alimentos")<0&&x.indexOf("accesorios")<0))))}return s}
 function recalcCont(){CONT={};V.productos.forEach(p=>{if(ESHIJO[p.id])return;CONT[""]=(CONT[""]||0)+1;if(HIJOS[p.id]||p.fr)CONT.fraccionados=(CONT.fraccionados||0)+1;SECP[p.id].forEach(s=>{CONT[s]=(CONT[s]||0)+1})})}
-function tabs(){const t=[];[["notas","Notas"],["vender","Tienda"],["stock","Stock rápido"],["todos","Todos los productos"],["mostrador","Mostrador"],["deposito","Depósito"],["comprobantes","Cargar comprobantes"],["proveedores","Proveedores"],["asistente","Asistente"],["usuarios","Usuarios y permisos"]].forEach(x=>{if(puede(x[0]))t.push(x[0]==="usuarios"&&YO.pedidos>0?[x[0],x[1]+" ("+YO.pedidos+")"]:x)});return t}
+function tabs(){const t=[];[["notas","Notas"],["privadas","Notas privadas"],["vender","Tienda"],["stock","Stock rápido"],["todos","Todos los productos"],["mostrador","Mostrador"],["deposito","Depósito"],["comprobantes","Cargar comprobantes"],["proveedores","Proveedores"],["asistente","Asistente"],["usuarios","Usuarios y permisos"]].forEach(x=>{if(puede(x[0]))t.push(x[0]==="usuarios"&&YO.pedidos>0?[x[0],x[1]+" ("+YO.pedidos+")"]:x)});return t}
 /* Usuarios y permisos (Ly 21/12): cada usuario ve las secciones tildadas; Total ve todo. */
-function puede(s){if(s==="todos")return !!(YO&&YO.perfil==="absoluta");return !!(YO&&Array.isArray(YO.secciones)&&YO.secciones.includes(s))}
-const SECCION={vender:"vender",ventas:"tickets",mis:"tickets",catalogo:"catalogo",clientes:"clientes",stock:"stock",etiquetas:"etiquetas",mostrador:"mostrador",facturar:"mostrador",deposito:"deposito",comprobantes:"comprobantes",comprobante:"comprobantes",proveedores:"proveedores",proveedor:"proveedores",asistente:"asistente",usuarios:"usuarios",notas:"notas",todos:"todos"};
+function puede(s){if(s==="todos")return !!(YO&&YO.perfil==="absoluta");if(s==="privadas")return !!(YO&&(YO.perfil==="absoluta"||YO.perfil==="familia"));return !!(YO&&Array.isArray(YO.secciones)&&YO.secciones.includes(s))}
+const SECCION={vender:"vender",ventas:"tickets",mis:"tickets",catalogo:"catalogo",clientes:"clientes",stock:"stock",etiquetas:"etiquetas",mostrador:"mostrador",facturar:"mostrador",deposito:"deposito",comprobantes:"comprobantes",comprobante:"comprobantes",proveedores:"proveedores",proveedor:"proveedores",asistente:"asistente",usuarios:"usuarios",notas:"notas",todos:"todos",privadas:"privadas"};
 /* Menú de la pizarra (Ly 21/12): Tickets, Catálogo y Clientes son botones de Tienda; Etiquetas es botón de Stock rápido; Facturar es botón de Mostrador; Depósito por ahora solo Total. */
 const PADRE={comprobante:"comprobantes",proveedor:"proveedores",ventas:"vender",mis:"vender",catalogo:"vender",clientes:"vender",etiquetas:"stock",facturar:"mostrador"};
 function esAdm(){return YO&&(YO.perfil==="administrador"||YO.perfil==="absoluta")}
@@ -53,7 +53,7 @@ function vTickets(){return YO&&(YO.perfil==="vendedor_a"||YO.perfil==="vendedor_
 function botonesArriba(l){return '<div class="tbtns">'+l.map(x=>'<button type="button" onclick="ir(&quot;'+x[0]+'&quot;)">'+x[1]+'</button>').join("")+'</div>'}
 function volverA(v,txt){return '<div class="tvolver"><button type="button" onclick="ir(&quot;'+v+'&quot;)">← '+txt+'</button></div>'}
 function btnsTienda(){const l=[];if(puede("tickets"))l.push([vTickets(),"Tickets"]);if(puede("catalogo"))l.push(["catalogo","Catálogo"]);if(puede("clientes"))l.push(["clientes","Clientes"]);return l.length?botonesArriba(l):""}
-async function iniciar(){YO=await getJ("/api/yo");if(!YO)return;if(!conReventa())vtipo="publico";if(location.pathname==="/notas"){vista="notas";const id=Number(new URLSearchParams(location.search).get("id"));if(id)NTABRIR=id}pintar();cargarV();ntAvisos();ntSw();setInterval(refrescarYo,60000);window.addEventListener("focus",refrescarYo)}
+async function iniciar(){YO=await getJ("/api/yo");if(!YO)return;if(!conReventa())vtipo="publico";if(location.pathname==="/notas"){vista="notas";const id=Number(new URLSearchParams(location.search).get("id"));if(id)NTABRIR=id}pintar();if(YO.perfil!=="familia"){cargarV();ntAvisos();ntSw()}setInterval(refrescarYo,60000);window.addEventListener("focus",refrescarYo)}
 async function cargarV(){const j=await getJ("/api/vender");V=j&&j.productos?j:{productos:[],medios:[],error:true};V.map={};HIJOS={};ESHIJO={};SECP={};CONT={};
  V.productos.forEach(p=>{V.map[p.id]=p});
  V.productos.forEach(p=>{if(p.fr&&p.pa!=null&&V.map[p.pa]){(HIJOS[p.pa]=HIJOS[p.pa]||[]).push(p);ESHIJO[p.id]=1}});
@@ -65,9 +65,9 @@ async function cargarV(){const j=await getJ("/api/vender");V=j&&j.productos?j:{p
  pintar()}
 async function cargarVentas(){const j=await getJ("/api/ventas"+(vista==="ventas"?"?todas=1":""));VS=Array.isArray(j)?j:[];pintar()}
 function navAbre(v){document.body.classList.toggle("navab",!!v)}
-function ir(v){vista=v;NTWAV=false;if(v==="notas"){NT=null;NTERR=""}else{NTE=null;NTSUB=null}try{if(location.pathname!==(v==="notas"?"/notas":"/"))history.replaceState(null,"",v==="notas"?"/notas":"/")}catch(_){}if(v==="asistente")AD=null;if(v==="catalogo")KC=null;if(v==="mostrador"||v==="facturar")CJ=null;if(v==="clientes"){KLS=null;KLMSG=""}if(v==="usuarios"){US=null;USMSG=""}if(v==="comprobantes"){CG=null;CC=null;CCID=null}if(v==="proveedores"){PV=null;PVID=null;PVE=null;PVMSG=""}if(v==="todos"){TP=null;TPF=null;TPM=null}ABIERTO=false;MENU=false;navAbre(0);if(v==="mis"||v==="ventas")VS=null;pintar();window.scrollTo(0,0)}
+function ir(v){vista=v;NTWAV=false;if(v==="notas"){NT=null;NTERR=""}else{NTE=null;NTSUB=null}try{if(location.pathname!==(v==="notas"?"/notas":"/"))history.replaceState(null,"",v==="notas"?"/notas":"/")}catch(_){}if(v==="asistente")AD=null;if(v==="catalogo")KC=null;if(v==="mostrador"||v==="facturar")CJ=null;if(v==="clientes"){KLS=null;KLMSG=""}if(v==="usuarios"){US=null;USMSG=""}if(v==="comprobantes"){CG=null;CC=null;CCID=null}if(v==="proveedores"){PV=null;PVID=null;PVE=null;PVMSG=""}if(v==="todos"){TP=null;TPF=null;TPM=null}if(v==="privadas"){PRN=null;PRE=null}ABIERTO=false;MENU=false;navAbre(0);if(v==="mis"||v==="ventas")VS=null;pintar();window.scrollTo(0,0)}
 function pintar(){if(!YO)return;
- document.getElementById("quien").innerHTML='<i>'+esc(String(YO.nombre||"?").charAt(0).toUpperCase())+'</i><div><b>'+esc(YO.nombre)+'</b><span>'+esc(PERF[YO.perfil]||"")+'</span></div>';
+ document.getElementById("quien").innerHTML=(YO.avatar&&/^\/avatar\/[a-z0-9]+\.jpg$/.test(YO.avatar)?'<i class="ava" style="background-image:url('+YO.avatar+')"></i>':'<i>'+esc(String(YO.nombre||"?").charAt(0).toUpperCase())+'</i>')+'<div><b>'+esc(YO.nombre)+'</b><span>'+esc(PERF[YO.perfil]||"")+'</span></div>';
  document.getElementById("tabs").innerHTML=tabs().map(t=>'<button type="button" class="ni'+((PADRE[vista]||vista)===t[0]?" sel":"")+'" onclick="ir(&quot;'+t[0]+'&quot;)">'+t[1]+'</button>').join("");
  const m=document.getElementById("main");
  document.getElementById("capa").innerHTML="";
@@ -76,6 +76,7 @@ function pintar(){if(!YO)return;
  if(vista==="vender")return pintarVender(m);
  if(vista==="stock")return pintarStock(m);
  if(vista==="todos")return pintarTodos(m);
+ if(vista==="privadas")return pintarPrivadas(m);
  if(vista==="etiquetas")return pintarEtiq(m);
  if(vista==="mostrador")return pintarCaja(m);
  if(vista==="facturar")return pintarFact(m);
@@ -657,7 +658,7 @@ function pintarUsuarios(m){if(US===null){m.innerHTML='<p class="sub">Cargando us
   else if(c&&c.estado==="activo")cj='<span class="sub">Caja: usuario propio activo</span>';
   if(c&&c.recupero)cj+='<span><b>Pidió recuperar el PIN</b> <span class="sub">'+esc(usFecha(c.recupero))+'</span></span>'+(yoT?'<span class="opc"><button type="button" class="neg" onclick="usCaja('+i+',&quot;recupero&quot;,true)">Confirmar</button><button type="button" onclick="usCaja('+i+',&quot;recupero&quot;,false)">Rechazar</button></span>':'');
   return '<section class="ecard uscard"><div class="ushead"><div><b>'+esc(u.nombre)+'</b><div class="sub">'+esc(u.email)+' · '+esc(PERF[u.perfil]||u.perfil)+'</div></div></div>'+
-   (tot?'<div class="sub" style="margin-top:8px">Total: acceso a todo.</div>':'<div class="usgrid">'+SECS.map(s=>'<label class="uschk"><input type="checkbox" '+(u.secciones.includes(s[0])?"checked":"")+(yoT?"":" disabled")+' onchange="usTildar('+i+',&quot;'+s[0]+'&quot;,this.checked)"><span>'+s[1]+'</span></label>').join("")+'</div>')+
+   (tot?'<div class="sub" style="margin-top:8px">Total: acceso a todo.</div>':u.perfil==="familia"?'<div class="sub" style="margin-top:8px">Familia: solo ve Notas privadas.</div>':'<div class="usgrid">'+SECS.map(s=>'<label class="uschk"><input type="checkbox" '+(u.secciones.includes(s[0])?"checked":"")+(yoT?"":" disabled")+' onchange="usTildar('+i+',&quot;'+s[0]+'&quot;,this.checked)"><span>'+s[1]+'</span></label>').join("")+'</div>')+
    '<div class="uscaja">'+cj+'</div></section>'}).join("");
  m.innerHTML=h}
 async function usTildar(i,s,si){const u=US[i];if(!u)return;const r=await adm("usuario_seccion",{email:u.email,seccion:s,si:si});if(r.ok&&r.j&&Array.isArray(r.j.secciones)){u.secciones=r.j.secciones;USMSG=""}else USMSG=(r.j&&r.j.error)||"No se pudo guardar.";pintar()}
