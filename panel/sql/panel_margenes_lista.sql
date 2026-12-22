@@ -1,0 +1,2 @@
+-- Ly 22/12: subvista Márgenes (solo absoluta, solo lectura)
+-- función public.panel_margenes_lista() sobre public.margenes_categoria; ver migración panel_margenes_lista

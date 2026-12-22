@@ -1,6 +1,6 @@
 /* ===== Todos los productos (Ly 22/12): solo perfil absoluta. Todos los estados y todos los datos de cada producto,
    "así no hay información que yo no pueda ver". Solo muestra: no cambia nada. ===== */
-let TP=null,TPQ="",TPE="",TPR="",TPN=0,TPF=null,TPFERR="";
+let TPV="productos",TPM=null,TP=null,TPQ="",TPE="",TPR="",TPN=0,TPF=null,TPFERR="";
 const TPLOTE=100;
 const TP_EST=["ACTIVO","PENDIENTE","INACTIVO","BAJA","BORRADO"];
 const TP_REV=[
@@ -21,7 +21,9 @@ function tpFiltrados(){const ws=vnorm(TPQ).split(" ").filter(Boolean);const rv=T
  return TP.filter(p=>(!TPE||p.e===TPE)&&(!rv||rv[2](p))&&ws.every(w=>p.k.indexOf(w)>=0))}
 function tpChip(sel,on,txt,n){return '<button type="button" class="'+(sel?"sel":"")+'" onclick="'+on+'">'+esc(txt)+(n!=null?' <span class="sub">'+n+'</span>':'')+'</button>'}
 function pintarTodos(m){
- let h='<h2>Todos los productos</h2><div class="sub">Solo vos ves esta pantalla. Están todos los productos en todos los estados, con fracciones, insumos y duplicados. Tocá un producto para ver todos sus datos.</div>';
+ let h='<h2>Todos los productos</h2><div class="opc tpsub">'+tpChip(TPV==="productos","tpVer(&quot;productos&quot;)","Productos",null)+tpChip(TPV==="margenes","tpVer(&quot;margenes&quot;)","Márgenes",null)+'</div>';
+ if(TPV==="margenes"){m.innerHTML=h+tpMargHtml();if(!TPM)tpMargCargar();return}
+ h+='<div class="sub">Solo vos ves esta pantalla. Están todos los productos en todos los estados, con fracciones, insumos y duplicados. Tocá un producto para ver todos sus datos.</div>';
  if(!TP){m.innerHTML=h+'<p class="sub">Cargando…</p>';tpCargar();return}
  if(!Array.isArray(TP)){m.innerHTML=h+'<p class="ok">'+esc(TP.error)+'</p>';TP=null;return}
  const cnt={};TP.forEach(p=>{cnt[p.e]=(cnt[p.e]||0)+1});const otros=Object.keys(cnt).filter(e=>TP_EST.indexOf(e)<0).sort();
@@ -76,3 +78,10 @@ function tpFicha(){if(!TPF)return;const d=TPF.d,p=d&&d.producto;let h='<div clas
  h+='<h3>Últimos movimientos de stock</h3>'+tpLista(d.movimientos);
  h+='<h3>Últimos costos</h3>'+tpLista(d.costos);
  h+='</div></div>';document.getElementById("capa").innerHTML=h}
+/* Márgenes (Ly 22/12): subvista solo para el perfil absoluta, tabla margenes_categoria. Solo muestra. */
+function tpVer(v){TPV=v;if(v==="margenes"&&TPM&&!Array.isArray(TPM))TPM=null;pintar()}
+async function tpMargCargar(){const r=await adm("margenes_lista",{});TPM=r.ok&&Array.isArray(r.j)?r.j:{error:(r.j&&r.j.error)||"No se pudieron traer los márgenes."};if(vista==="todos"&&TPV==="margenes")pintar()}
+function tpMargHtml(){if(!TPM)return '<p class="sub">Cargando…</p>';if(!Array.isArray(TPM))return '<p class="ok">'+esc(TPM.error)+'</p>';
+ const cats=[];TPM.forEach(x=>{if(cats.indexOf(x.cat)<0)cats.push(x.cat)});
+ return '<div class="sub" style="margin:6px 0 12px">Márgenes por categoría y presentación. '+TPM.length+' en total.</div><div class="tpmg">'+cats.map(c=>'<section class="tpmc"><h3>'+esc(c)+'</h3><table><thead><tr><th>Presentación</th><th class="n">Margen</th></tr></thead><tbody>'+
+  TPM.filter(x=>x.cat===c).map(x=>'<tr><td>'+esc(x.pres==="No"?"Entero (No)":x.pres)+'</td><td class="n"><b>'+esc(Number(x.margen).toLocaleString("es-AR"))+' %</b></td></tr>').join("")+'</tbody></table></section>').join("")+'</div>'}

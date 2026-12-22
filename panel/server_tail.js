@@ -173,6 +173,7 @@ export default {
         prod_proveedor: () => Number.isInteger(b.id) && Number.isInteger(b.prov) && ["panel_producto_proveedor", { p_id: b.id, p_prov: b.prov }],
         prod_vencimiento: () => Number.isInteger(b.id) && (b.fecha === null || (typeof b.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.fecha))) && ["panel_producto_vencimiento", { p_id: b.id, p_fecha: b.fecha }],
         todos_lista: () => ["panel_todos_productos", {}],
+        margenes_lista: () => ["panel_margenes_lista", {}],
         todos_ficha: () => Number.isInteger(b.id) && ["panel_todos_producto", { p_id: b.id }],
         prod_duplicado: () => Number.isInteger(b.id) && typeof b.marcar === "boolean" && ["panel_producto_duplicado", { p_id: b.id, p_marcar: b.marcar }],
         caja_pedir: () => /^\d{4,8}$/.test(String(b.pin || "")) && ["panel_caja_pedir", { p_pin: String(b.pin) }],
