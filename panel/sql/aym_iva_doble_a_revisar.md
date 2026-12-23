@@ -1,0 +1,1 @@
+Migración panel_costo_aym_iva_doble_a_revisar (23/12): en panel_costo_comparacion, ivad = fuente lista, sin padre, Neto final = lista × (1+IVA) ±1 → va a revisar (revx) salvo "dejar" de web/lista posterior a la lectura; contador iva_doble; JSON ivad. Ly eligió "1. Sí, a revisar". AyM: 54.

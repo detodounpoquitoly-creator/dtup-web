@@ -1,0 +1,7 @@
+const fs=require("fs");const js=fs.readFileSync(process.argv[2],"utf8");const i=js.indexOf("async function pvqCargar"),j=js.indexOf("async function pvcCargar");
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),pesos=v=>"$ "+Number(v).toLocaleString("es-AR",{minimumFractionDigits:2});
+const prep=()=>{const q=JSON.parse(fs.readFileSync("/tmp/comp7.json","utf8"));q.iva_doble=54;q.activa_web=126;q.activa_ingreso=54;q.activa_ninguna=42;
+ const x=q.filas.find(f=>f.web&&f.web.p!=null&&!f.hijo&&!f.rev);Object.assign(x,{ivad:true,rev:true,nuevo:"neto",activa:"ingreso",activa_g:false,neto:Number(x.web.p)*1.21});x.web.fin=Number(x.web.p);return [q,x]};
+const run=(conf)=>{let [PVK,X]=prep(),PVKTODOS=false,PVKVER={},PVKCONF=conf?{id:X.id,item:0,acc:"aplicar",src:"web"}:null,PVKBUSY=false,PVKMSG="",YO={perfil:"absoluta"};eval(js.slice(i,j));return [pvqHtml(),X]};
+const [h,X]=run(false),[hc]=run(true);const k=h.indexOf(">"+esc(X.n)+"<"),row=h.slice(h.lastIndexOf("<tr>",k),h.indexOf("</tr>",k));
+console.log({fila:k>0, bajar:row.includes(">Bajar</button>")&&row.includes("&quot;web&quot;)")&&row.includes("Según Lista"), nota:row.includes("con el IVA sumado otra vez. Bajar lo deja en "+pesos(X.web.p)), resumen:h.includes("54 con el IVA sumado dos veces sobre la lista (para revisar)"), conf:hc.includes("¿Cambiar el Costo-01")&&hc.includes("pasa de "+pesos(X.neto)+" a "+pesos(X.web.p))});

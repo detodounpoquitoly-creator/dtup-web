@@ -1,0 +1,11 @@
+const fs=require("fs");
+let live=fs.readFileSync(process.argv[2],"utf8");
+const i=live.indexOf("const APP_JS = "),j=live.indexOf(";\n",i);
+let js=JSON.parse(live.slice(i+15,j));
+const R=(a,b)=>{const n=js.split(a).length-1;if(n!==1)throw new Error("ancla "+n+": "+a.slice(0,80));js=js.replace(a,()=>b)};
+R(`const src=x.nuevo,`,`const src=x.ivad?"web":x.nuevo,`);
+R(`up=x.cm?N(x.sis&&x.sis.fin)>N(x.neto):x.res_nuevo==="Mayor"`,`up=x.ivad?!1:x.cm?N(x.sis&&x.sis.fin)>N(x.neto):x.res_nuevo==="Mayor"`);
+R(`.</div>":"")+"</div>"},fila=x=>{`,`.</div>":"")+(x.ivad&&w&&w.p!=null?'<div><b>A revisar:</b> el Neto final ('+pesos(N(x.neto))+") es la lista ("+pesos(N(w.p))+") con el IVA sumado otra vez. Bajar lo deja en "+pesos(N(w.fin))+".</div>":"")+"</div>"},fila=x=>{`);
+R(`" con el Costo-01 igual pero el Neto final guardado distinto (para revisar)":"")`,`" con el Costo-01 igual pero el Neto final guardado distinto (para revisar)":"")+(N(q.iva_doble)?" \\xB7 "+N(q.iva_doble)+" con el IVA sumado dos veces sobre la lista (para revisar)":"")`);
+new Function(js);
+fs.writeFileSync("/tmp/live_ivad.js",live.slice(0,i+15)+JSON.stringify(js)+live.slice(j));fs.writeFileSync("/tmp/app_ivad.js",js);console.log("ok");
