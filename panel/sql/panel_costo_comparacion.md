@@ -4,3 +4,9 @@
 - Solo lectura. Aumentar/Bajar espera el costo único. Web: falta lectura en Chrome.
 - Balros: 68; 12 para revisar, 1 igual, 23 con Neto más nuevo, 32 sin comprobante.
 Worker vivo 71be2215a64723cd.
+
+## Aumentar / Bajar (Ly 23/12 11:38: "cambia costo sin impuestos ni descuentos y recalcula")
+- panel_costo_ingreso_decidir(p_prod, p_item, 'aplicar'|'dejar'): solo absoluta; verifica que el item sea el último comprobante; aplicar = productos.costo_base := Costo-01 del comprobante + recalcular_producto (lo existente: descuentos e impuestos del producto, Neto final y precios). Dejar = sale de revisión hasta otro comprobante. Tabla panel_costo_decision + auditoría.
+- Comparación: 'pred' (Neto final que quedaría), pd1/pd2 (descuentos del producto), 'dejados'.
+- Pantalla: columna Decidir primero; cartel de confirmación en la fila (Sí, cambiar / Cancelar) que avisa si el descuento del comprobante difiere del del producto.
+Worker vivo 8aed6ffe16e8ea53.

@@ -205,3 +205,4 @@
 .tpaltadd{display:grid;gap:6px;margin-top:8px}
 
 .pvqwrap,.pvqcalc{overflow-x:auto}.pvqcalc table{font-size:13px;white-space:nowrap}
+.pvqconf{border:1px solid #18181b;border-radius:8px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
