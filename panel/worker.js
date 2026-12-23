@@ -516,7 +516,7 @@ export default {
         prov_datos: () => Number.isInteger(b.id) && txt(b.rs, 200) && txt(b.cuit || "", 15) && txt(b.tel || "", 30) && txt(b.cont || "", 120) && txt(b.mail || "", 150)
           && ["panel_proveedor_datos_guardar", { p_id: b.id, p_rs: b.rs, p_cuit: b.cuit || "", p_tel: b.tel || "", p_cont: b.cont || "", p_mail: b.mail || "" }],
         prov_ficha: () => Number.isInteger(b.id) && b.f && typeof b.f === "object" && !Array.isArray(b.f) && JSON.stringify(b.f).length <= 5000
-          && Object.entries(b.f).every(([k, v]) => /^(alta|lista_on|lista_fuente|lista_link|web_on|web_link|web_usuario|actualizar|recordatorio_dias|(lista|web)_(iva|piibb|piva)_(con|pct))$/.test(k)
+          && Object.entries(b.f).every(([k, v]) => /^(alta|lista_on|lista_fuente|lista_link|web_on|web_link|web_usuario|actualizar|recordatorio_dias|costo_fuente|ingreso_iva_con|(lista|web)_(iva|piibb|piva)_(con|pct))$/.test(k)
             && (v === null || ["string", "boolean", "number"].includes(typeof v)))
           && ["panel_proveedor_ficha_guardar", { p_id: b.id, p_f: b.f }],
         cli_compras: () => Number.isInteger(b.id) && ["panel_cliente_compras", { p_id: b.id }],
