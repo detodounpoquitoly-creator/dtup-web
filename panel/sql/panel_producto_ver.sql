@@ -1,0 +1,5 @@
+-- Ly 23/12: botón Ver en Stock rápido → Todos los productos → Ver.
+-- Aplicado como migraciones panel_producto_ver y panel_producto_ver_permiso_null.
+-- Tabla public.panel_producto_ver(id_producto pk, prendido_por, prendido_at), RLS on.
+-- panel_ver_lista(): stock o absoluta. panel_ver_poner(p_id, p_on): inserta/borra y audita VER_PRENDIDO / VER_APAGADO.
+-- No toca tienda ni stock.
