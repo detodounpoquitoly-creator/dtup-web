@@ -1,0 +1,17 @@
+const fs=require("fs");
+const live=fs.readFileSync(process.argv[2],"utf8");
+const i=live.indexOf("const APP_JS = "),j=live.indexOf(";\n",i);
+let js=JSON.parse(live.slice(i+15,j));
+const R=(a,b)=>{const n=js.split(a).length-1;if(n!==1)throw new Error("ancla "+n+": "+a.slice(0,80));js=js.replace(a,()=>b)};
+R(`NOM={neto:"Neto final",ingreso:"Ingreso",web:"Web"},`,`LW=(q.filas||[]).some(x=>x.web&&x.web.fuente==="lista")?"Lista":"Web",lw=LW.toLowerCase(),NOM={neto:"Neto final",ingreso:"Ingreso",web:LW},`);
+R(`"la web no cuenta con el "`,`"la "+lw+" no cuenta con el "`);
+R(`", que es el precio de la web sin IVA, y recalcular?`,`", que es el precio de la "+lw+" sin IVA, y recalcular?`);
+R(`Sale de la lista hasta que se vuelva a leer la web."`,`"+(lw==="lista"?"Sale de la revisi\\xF3n hasta que se cargue otra lista.":"Sale de la lista hasta que se vuelva a leer la web.")`);
+R(`'</div><div class="sub">Web '+pesos(N(w2.p))`,`'</div><div class="sub">'+(w2.fuente==="lista"?"Lista":"Web")+" "+pesos(N(w2.p))`);
+R(`(w2.nota?'<div class="sub">'+esc(w2.nota)+"</div>":"")`,`(w2.nota?'<div class="sub">'+esc(w2.nota)+"</div>":"")+(w2.link&&/^https:[/][/]drive[.]google[.]com[/]/.test(w2.link)?'<div class="sub"><a href="'+esc(w2.link)+'" target="_blank" rel="noopener">Abrir la lista</a></div>':"")`);
+R(`ren1(x.web_lista?"Lista":"Web",`,`ren1(w&&w.fuente==="lista"?"Lista":"Web",`);
+R(`(w&&w.p!=null?" Web: el precio tal cual vino de la web.":"")`,`(w&&w.p!=null?(w.fuente==="lista"?" Lista: el precio tal cual viene en la lista, con la fecha de la lista.":" Web: el precio tal cual vino de la web."):"")`);
+R(`" no encontrados en la web"`,`" no encontrados en la "+lw`);
+R(`" con Web e Ingreso iguales`,`" con "+LW+" e Ingreso iguales`);
+new Function(js);
+fs.writeFileSync("/tmp/live_lista.js",live.slice(0,i+15)+JSON.stringify(js)+live.slice(j));fs.writeFileSync("/tmp/app_lista.js",js);console.log("ok");
