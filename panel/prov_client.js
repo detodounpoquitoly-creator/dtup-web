@@ -32,18 +32,20 @@ async function pvcResolver(dif,acc){if(PVCBUSY)return;const id=PVID;PVCBUSY=true
 function pvcHtml(){const f=PVE.f;if(!f.actualizar)return '';
  if(f.costo_fuente!=="web")return '<p class="sub">La comparación con la web es para proveedores con costo Web.</p>';
  if(!PVC)return '<p class="sub">Leyendo la última comparación…</p>';if(PVC.error)return '<p class="sub">'+esc(PVC.error)+'</p>';
- const u=PVC.ultima;let h='<p class="sub">'+(u?'Última comparación: '+esc(fAR(u.at))+' · '+Number(u.leidos)+' leídos, '+Number(u.iguales)+' iguales, '+Number(u.dif)+' distintos.':'Todavía no se comparó con la web.')+
+ const u=PVC.ultima;let h='<p class="sub">'+(u?'Última comparación: '+esc(fAR(u.at))+' · '+Number(u.leidos)+' leídos, '+Number(u.iguales)+' iguales, '+Number(u.dif)+' distintos'+(u.nf?', '+Number(u.nf)+' no encontrados':'')+'.':'Todavía no se comparó con la web.')+
   (PVC.vence?(PVC.toca?' <b>Toca comparar.</b>':' Próxima: '+esc(pvFecha(PVC.vence))+'.'):'')+'</p>';
  if(PVC.pedido)h+='<p class="sub"><b>Pedido</b> el '+esc(fAR(PVC.pedido.at))+(PVC.pedido.por?' por '+esc(PVC.pedido.por):'')+'. Lo hago yo en tu Chrome: decime \u201ccomparar '+esc((pvDe(PVID)||{}).n||"")+'\u201d en el chat.</p>';
  else h+='<div class="opc" style="margin-top:8px"><button type="button" class="neg"'+(PVCBUSY?" disabled":"")+' onclick="pvcPedir()">Comparar costos con la web</button></div>';
  return h}
 function pvcDifHtml(){const ds=PVC&&PVC.difs||[];if(!ds.length)return '';
- const L={AUMENTO:"Aumentar",BAJA:"Bajar",NUEVO:"Cargar costo"};
- return '<div class="ecard pvsec"><div class="pvcab"><p class="cgpaso">Costos distintos en la web ('+ds.length+')</p><button type="button"'+(PVCBUSY?" disabled":"")+' onclick="pvcResolver(null,&quot;confirmar&quot;)">Usar los '+ds.length+' de la web</button></div>'+
-  '<p class="sub">Solo están los que no coinciden con el sistema. Elegí qué hacer con cada uno; los iguales no se muestran.</p>'+
+ const L={AUMENTO:"Aumentar",BAJA:"Bajar",NUEVO:"Cargar costo"},nw=ds.filter(d=>d.tipo!=="NO_ENCONTRADO").length,nf=ds.length-nw;
+ return '<div class="ecard pvsec"><div class="pvcab"><p class="cgpaso">Costos distintos en la web ('+nw+')'+(nf?' · No encontrados ('+nf+')':'')+'</p>'+(nw?'<button type="button"'+(PVCBUSY?" disabled":"")+' onclick="pvcResolver(null,&quot;confirmar&quot;)">Usar los '+nw+' de la web</button>':'')+'</div>'+
+  '<p class="sub">Solo están los que no coinciden con el sistema. Cada producto se busca primero en la web de este proveedor; si no está, en su "Buscar también en"; si tampoco, queda como No encontrado. Los iguales no se muestran.</p>'+
   '<div class="kltab" style="overflow:auto;margin-top:10px"><table><thead><tr><th>Producto</th><th class="n">Nuestro</th><th class="n">Web</th><th class="n">Diferencia</th><th></th></tr></thead><tbody>'+
-  ds.map(d=>{const n=d.nuestro==null?null:Number(d.nuestro),w=Number(d.web),df=n==null?null:w-n;
-   return '<tr><td>'+esc(d.n||("Producto "+d.prod))+'</td><td class="n">'+(n==null?"Sin costo":pesos(n))+'</td><td class="n">'+pesos(w)+'</td><td class="n"><span class="pvdif '+(df==null?"":df>0?"up":"dn")+'">'+(df==null?"Nuevo":(df>0?"+":"")+pesos(df)+(n?" ("+(df>0?"+":"")+(df/n*100).toFixed(1).replace(".",",")+"%)":""))+'</span></td>'+
+  ds.map(d=>{const n=d.nuestro==null?null:Number(d.nuestro);
+   if(d.tipo==="NO_ENCONTRADO")return '<tr><td>'+esc(d.n||("Producto "+d.prod))+'</td><td class="n">'+(n==null?"Sin costo":pesos(n))+'</td><td class="n"><b>No encontrado</b></td><td class="n">—</td><td><span class="opc"><button type="button"'+(PVCBUSY?" disabled":"")+' onclick="pvcResolver('+Number(d.id)+',&quot;dejar&quot;)">No hacer nada</button></span></td></tr>';
+   const w=Number(d.web),df=n==null?null:w-n;
+   return '<tr><td>'+esc(d.n||("Producto "+d.prod))+(d.fte?'<div class="sub">Encontrado en '+esc(d.fte)+'</div>':'')+'</td><td class="n">'+(n==null?"Sin costo":pesos(n))+'</td><td class="n">'+pesos(w)+'</td><td class="n"><span class="pvdif '+(df==null?"":df>0?"up":"dn")+'">'+(df==null?"Nuevo":(df>0?"+":"")+pesos(df)+(n?" ("+(df>0?"+":"")+(df/n*100).toFixed(1).replace(".",",")+"%)":""))+'</span></td>'+
     '<td><span class="opc"><button type="button"'+(PVCBUSY?" disabled":"")+' onclick="pvcResolver('+Number(d.id)+',&quot;confirmar&quot;)">'+L[d.tipo]+'</button><button type="button"'+(PVCBUSY?" disabled":"")+' onclick="pvcResolver('+Number(d.id)+',&quot;dejar&quot;)">No hacer nada</button></span></td></tr>'}).join("")+'</tbody></table></div></div>'}
 let PVCOMPL=false;
 async function pvCompletar(){if(!PVE||PVCOMPL)return;const id=PVID;PVCOMPL=true;pvRe();
