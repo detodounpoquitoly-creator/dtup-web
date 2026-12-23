@@ -1,0 +1,3 @@
+-- Ly 23/12: precargar el Alta con la fecha del primer comprobante aprobado ('pa').
+-- (aplicada como migración panel_proveedores_lista_primer_comprobante; agrega 'pa' a panel_proveedores_lista)
+-- Ly 23/12: Garra (32) y Vigil/Salas (25) pasan a costo Web (estaban sin elegir), con auditoría PRECARGA_COSTO_FUENTE.

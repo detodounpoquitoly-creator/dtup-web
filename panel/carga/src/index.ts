@@ -30,6 +30,8 @@ export async function cargaPanel(req: Request, env: any, token: string, user: Us
     if (p === "/subir" && m === "POST") return subir.POST(req as any);
     if (p === "/duplicado" && m === "GET") return duplicado.GET(req as any);
     if (p === "/borrador" && m === "POST") return borrador.POST(req as any);
+    const pc = p.match(/^\/proveedor\/(\d+)\/completar$/);
+    if (pc && m === "POST") return extraer.COMPLETAR_PROVEEDOR(req as any, { params: Promise.resolve({ id: pc[1] }) });
     const r = p.match(/^\/c\/(\d+)(?:\/([a-z-]+))?$/);
     if (!r) return null;
     const id = r[1], acc = r[2] || "";

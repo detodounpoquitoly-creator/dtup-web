@@ -200,3 +200,4 @@
 .pvtag{font-size:12px;font-weight:600;background:#111113;color:#fff;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:middle}
 .pvdif{font-size:12px;font-weight:600;color:#52525b}.pvdif.up{color:#111113}.pvdif.dn{color:#71717a}
 .cgaviso{border:1px solid #111113;background:#fff}.cgavl{margin:-4px 0 8px;font-size:13px;color:#3f3f46;border-left:3px solid #111113;padding-left:8px}
+.pvin::placeholder{color:#52525b;opacity:1}

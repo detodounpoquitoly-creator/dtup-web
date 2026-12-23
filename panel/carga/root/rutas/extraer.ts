@@ -138,7 +138,7 @@ async function conGroqVision(clave: string, media: string, b64: string): Promise
 }
 
 // Gemini directo (si GEMINI_API_KEY es secret del entorno) — mismo criterio que en listas/leer.
-async function leerConGeminiDirecto(apiKey: string, media: string, b64: string): Promise<RespuestaLector> {
+async function leerConGeminiDirecto(apiKey: string, media: string, b64: string, pr: string = PROMPT): Promise<RespuestaLector> {
   let ultimo = "";
   for (const modelo of MODELOS_GEMINI) {
     const moderno = /2\.5|3\.|latest/.test(modelo);
@@ -146,7 +146,7 @@ async function leerConGeminiDirecto(apiKey: string, media: string, b64: string):
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: PROMPT }] },
+        systemInstruction: { parts: [{ text: pr }] },
         contents: [{ role: "user", parts: [{ inline_data: { mime_type: media, data: b64 } }, { text: "Leé el documento y devolvé el JSON." }] }],
         generationConfig: { temperature: 0, maxOutputTokens: 16000, responseMimeType: "application/json", ...(moderno ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
       }),
@@ -166,9 +166,9 @@ async function leerConGeminiDirecto(apiKey: string, media: string, b64: string):
 }
 
 // Gemini vía la Edge Function `leer-documento` (ya tiene la clave; se reintenta una vez ante el reciclado 546).
-async function conGemini(media: string, b64: string): Promise<RespuestaLector | null> {
+async function conGemini(media: string, b64: string, pr: string = PROMPT): Promise<RespuestaLector | null> {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (apiKey) return leerConGeminiDirecto(apiKey, media, b64);
+  if (apiKey) return leerConGeminiDirecto(apiKey, media, b64, pr);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const clave = claveFuncion();
   if (!url || !clave) return null;
@@ -177,7 +177,7 @@ async function conGemini(media: string, b64: string): Promise<RespuestaLector | 
     const r = await fetch(`${url}/functions/v1/leer-documento`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${clave}` },
-      body: JSON.stringify({ mime: media, base64: b64, system: PROMPT }),
+      body: JSON.stringify({ mime: media, base64: b64, system: pr }),
     });
     const cuerpo: unknown = await r.json().catch(() => null);
     const texto = (cuerpo as { texto?: unknown } | null)?.texto;
@@ -188,14 +188,14 @@ async function conGemini(media: string, b64: string): Promise<RespuestaLector | 
   return { error: motivo || "Gemini no devolvió texto" };
 }
 
-async function conAnthropic(apiKey: string, media: string, b64: string): Promise<RespuestaLector> {
+async function conAnthropic(apiKey: string, media: string, b64: string, pr: string = PROMPT): Promise<RespuestaLector> {
   const bloque = media === "application/pdf"
     ? { type: "document", source: { type: "base64", media_type: media, data: b64 } }
     : { type: "image", source: { type: "base64", media_type: media, data: b64 } };
   const enviar = (maxTokens: number) => fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELO_ANTHROPIC, max_tokens: maxTokens, system: PROMPT, messages: [{ role: "user", content: [bloque, { type: "text", text: "Leé el documento y devolvé el JSON." }] }] }),
+    body: JSON.stringify({ model: MODELO_ANTHROPIC, max_tokens: maxTokens, system: pr, messages: [{ role: "user", content: [bloque, { type: "text", text: "Leé el documento y devolvé el JSON." }] }] }),
   });
   let res = await enviar(16000);
   let cuerpo: unknown = await res.json().catch(() => null);
@@ -438,4 +438,53 @@ async function leer(req: NextRequest, { params }: { params: Promise<{ id: string
     ok: faltan.length === 0, documento: "comprobante", faltan, avisos, rechazar: faltan.length > 0 && lec.calidad === "ilegible",
     tipo, numero, fecha, total, renglones: lineas.length, vinculados, efectos, lector: lectorUsado,
   });
+}
+
+
+// Ly 23/12: "Datos para completar de un comprobante". Lee el comprobante más nuevo con archivo de ese proveedor
+// y completa SOLO los datos vacíos de la ficha (teléfono, contacto, email). No pisa lo que ya está cargado.
+const PROMPT_PROV = `Sos el lector de comprobantes de compra de DTup (pet shop argentino). Del EMISOR del documento (nunca "De Todo Un Poquito" ni "Pino Lee Ann", que son el comprador) devolvé SOLO este JSON: {"razon_social":"string o null","cuit":"11 dígitos sin guiones o null","telefono":"string o null","email":"string o null","contacto":"nombre del vendedor o persona de contacto del emisor, o null"}. No inventes datos: si no figura, null.`;
+export async function COMPLETAR_PROVEEDOR(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { user, rol, sb } = await usuarioActual();
+  if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+  if (rol !== "administrador") return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  const idProv = parseInt((await params).id);
+  if (!idProv) return NextResponse.json({ error: "Proveedor inválido" }, { status: 400 });
+  const { data: prov } = await sb.from("proveedores").select("id_proveedor,cuit,telefono,email,contacto").eq("id_proveedor", idProv).maybeSingle();
+  if (!prov) return NextResponse.json({ error: "Proveedor no encontrado" }, { status: 404 });
+  const { data: comps } = await sb.from("comprobantes_compra").select("id_comprobante,imagen_path,numero_comprobante,fecha_comprobante,tipo_comprobante")
+    .eq("id_proveedor", idProv).not("imagen_path", "is", null).not("tipo_comprobante", "in", '("TRANSFERENCIA","PAGO")')
+    .order("fecha_comprobante", { ascending: false }).order("id_comprobante", { ascending: false }).limit(3);
+  if (!comps?.length) return NextResponse.json({ error: "Este proveedor no tiene comprobantes con archivo para leer." }, { status: 404 });
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  const fallos: string[] = [];
+  for (const c of comps) {
+    const ext = String(c.imagen_path).split(".").pop()?.toLowerCase() ?? "";
+    const media = MEDIA[ext];
+    if (!media) { fallos.push(`${c.numero_comprobante}: formato no admitido`); continue; }
+    const dl = await supabaseAdmin().storage.from("comprobantes").download(c.imagen_path);
+    if (dl.error || !dl.data) { fallos.push(`${c.numero_comprobante}: no se pudo bajar el archivo`); continue; }
+    const b64 = Buffer.from(new Uint8Array(await dl.data.arrayBuffer())).toString("base64");
+    let datos: Record<string, unknown> | null = null;
+    for (const [nom, fn] of [
+      ["gemini", async () => (conGeminiDisponible() ? await conGemini(media, b64, PROMPT_PROV) : null) ?? { error: "Gemini no configurado" }],
+      ["anthropic", async () => (anthropicKey ? conAnthropic(anthropicKey, media, b64, PROMPT_PROV) : { error: "sin clave" })],
+    ] as [string, () => Promise<RespuestaLector>][]) {
+      const r = await fn().catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
+      const m = r.texto?.match(/\{[\s\S]*\}/);
+      if (m) { try { datos = JSON.parse(m[0]); break; } catch { /* sigue */ } }
+      fallos.push(`${c.numero_comprobante} (${nom}): ${r.error ?? "sin JSON"}`);
+    }
+    if (!datos) continue;
+    const txt = (v: unknown, max: number) => { const t = typeof v === "string" ? v.trim() : ""; return t && t.toLowerCase() !== "null" ? t.slice(0, max) : null; };
+    const cuitDoc = String(datos.cuit ?? "").replace(/\D/g, ""), cuitProv = String(prov.cuit ?? "").replace(/\D/g, "");
+    if (cuitDoc && cuitProv && cuitDoc !== cuitProv) { fallos.push(`${c.numero_comprobante}: el CUIT del documento (${cuitDoc}) no es el del proveedor`); continue; }
+    const leidos = { telefono: txt(datos.telefono, 30), email: txt(datos.email, 150), contacto: txt(datos.contacto, 120) };
+    const cambios: Record<string, string> = {};
+    if (!prov.telefono && leidos.telefono) cambios.telefono = leidos.telefono;
+    if (!prov.email && leidos.email && /@/.test(leidos.email)) cambios.email = leidos.email;
+    if (!prov.contacto && leidos.contacto) cambios.contacto = leidos.contacto;
+    return NextResponse.json({ ok: true, comprobante: c.numero_comprobante, fecha: c.fecha_comprobante, leidos, cambios });
+  }
+  return NextResponse.json({ error: `No se pudieron leer los datos del proveedor. ${fallos.join(". ")}` }, { status: 502 });
 }
