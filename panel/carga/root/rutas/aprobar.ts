@@ -129,6 +129,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   if (faltaTotal) return NextResponse.json({ error: "Completá el total del comprobante: sin total no se imputa a la cuenta corriente" }, { status: 422 });
 
+  // Ly 23/12: una factura o nota no se aprueba sin renglones, ni una Factura A con IVA en 0 (las transferencias no tienen renglones).
+  if (body.previa_costos !== true && /^(FACTURA|NOTA_)/i.test(tipoComp)) {
+    const rr = await sb.from("items_compra").select("id_item,estado_coincidencia").eq("id_comprobante", idComp);
+    if (rr.error) return NextResponse.json({ error: rr.error.message }, { status: 500 });
+    const vivos = (rr.data ?? []).filter((i: { estado_coincidencia: string | null }) => !DESCARTADOS.includes(i.estado_coincidencia ?? ""));
+    if (!vivos.length) return NextResponse.json({ error: "No se puede aprobar: la factura o nota no tiene renglones. Cargalos desde el papel (o volvé a leer el documento)." }, { status: 422 });
+    if (/^FACTURA_A$/i.test(tipoComp) && !(Number(comp.total_iva) > 0)) return NextResponse.json({ error: "No se puede aprobar: es Factura A y el IVA está en 0. Completá el subtotal y el IVA del papel." }, { status: 422 });
+  }
   // Cuadre: subtotal − descuento general + IVA + percepciones = total (solo si imputa a cuenta corriente).
   if (cta && !esTransferencia) {
     const dtos = await sb.from("items_compra").select("cantidad,precio_unitario,descuento_pct").eq("id_comprobante", idComp);

@@ -209,7 +209,25 @@ async function conAnthropic(apiKey: string, media: string, b64: string): Promise
   return texto ? { texto } : { error: "Anthropic no devolvió texto" };
 }
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+// Ly 23/12: si no se pudo leer, el motivo queda guardado en el borrador (lectura_aviso) y se ve en Cargar comprobantes.
+export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const res = await leer(req, ctx);
+  try {
+    const idComp = parseInt((await ctx.params).id);
+    if (idComp && ![401, 403, 404].includes(res.status)) {
+      const j = (await res.clone().json().catch(() => null)) as { ok?: boolean; error?: string; motivo?: string; faltan?: string[]; documento?: string } | null;
+      let aviso: string | null = null;
+      if (res.status >= 400) aviso = `No se pudo leer el documento: ${String(j?.error ?? `error ${res.status}`).replace(/^No se pudo leer el documento\.\s*/, "")}`;
+      else if (j?.documento === "no_valido") aviso = `El lector dice que no es un comprobante válido: ${j?.motivo ?? "documento no legible"}`;
+      else if (j?.faltan?.length) aviso = `Leído, pero faltan: ${j.faltan.join(", ")}`;
+      const { sb } = await usuarioActual();
+      await sb.from("comprobantes_compra").update({ lectura_aviso: aviso ? aviso.slice(0, 600) : null }).eq("id_comprobante", idComp).eq("estado", "BORRADOR");
+    }
+  } catch { /* el aviso no frena la lectura */ }
+  return res;
+}
+
+async function leer(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { user, rol, sb } = await usuarioActual();
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   if (rol !== "administrador") return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -243,14 +261,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const media = MEDIA[ext];
   if (!media) return NextResponse.json({ error: "Formato no admitido" }, { status: 415 });
   const bytes = new Uint8Array(await dl.data.arrayBuffer());
+  let protegido = false;
   if (media === "application/pdf") {
     const crudo = new TextDecoder("latin1").decode(bytes);
     if (!crudo.includes("%PDF-")) {
       return NextResponse.json({ error: "El archivo no parece un PDF válido: volvé a subirlo o sacale una foto." }, { status: 415 });
     }
-    if (/\/Encrypt\b/.test(crudo)) {
-      return NextResponse.json({ error: "El PDF tiene contraseña: desbloquealo (Guardar como… sin contraseña) y volvé a subirlo." }, { status: 422 });
-    }
+    // Ly 23/12: los PDF que el sistema del proveedor marca como protegidos pero abren sin clave se leen igual.
+    protegido = /\/Encrypt\b/.test(crudo);
   }
   const b64 = Buffer.from(bytes).toString("base64");
 
@@ -304,7 +322,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     fallos.push(`se usó la lectura más completa (${elegida.lector})`);
   }
   if (!elegida) {
-    return NextResponse.json({ error: `No se pudo leer el documento. ${fallos.join(". ")}` }, { status: 502 });
+    return NextResponse.json({ error: `No se pudo leer el documento.${protegido ? " El PDF viene protegido: si pide clave, desbloquealo (Guardar como… sin contraseña) y volvé a subirlo." : ""} ${fallos.join(". ")}` }, { status: 502 });
   }
   lectorUsado = elegida.lector;
   console.log(`Extraer: comprobante ${idComp} leído con ${lectorUsado}${fallos.length ? ` (antes falló: ${fallos.join(" · ")})` : ""}`);

@@ -8,7 +8,7 @@ export async function datosCarga() {
   if (rol !== "administrador") return J({ error: "No autorizado" }, 403);
   const [{ data: provs }, { data: borradores }, { data: reglas }] = await Promise.all([
     sb.from("proveedores").select("id_proveedor,razon_social").order("razon_social"),
-    sb.from("comprobantes_compra").select("id_comprobante,fecha_comprobante,id_proveedor,numero_comprobante").eq("estado", "BORRADOR").order("id_comprobante", { ascending: false }).limit(20),
+    sb.from("comprobantes_compra").select("id_comprobante,fecha_comprobante,id_proveedor,numero_comprobante,lectura_aviso").eq("estado", "BORRADOR").order("id_comprobante", { ascending: false }).limit(20),
     sb.from("regla_impacto_proveedor").select("id_proveedor,tipo_comprobante,accion_cta_cte,accion_stock,accion_costo"),
   ]);
   return J({ proveedores: provs ?? [], borradores: borradores ?? [], reglas: reglas ?? [] });
