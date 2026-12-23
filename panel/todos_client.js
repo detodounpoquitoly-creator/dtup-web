@@ -43,7 +43,7 @@ function tpMas(l){l=l||tpFiltrados();const b=document.getElementById("tpb");if(!
  if(mb)mb.innerHTML=TPN<l.length?'<button type="button" onclick="tpMas()">Ver '+Math.min(TPLOTE,l.length-TPN)+' más (faltan '+(l.length-TPN)+')</button>':''}
 function tpFila(p){const nota=[];if(p.ins)nota.push("Insumo");if(p.dup)nota.push("Desactivado por duplicado");
  const rel=p.fr?(p.pa!=null?'Fracción de '+esc(p.pn||("#"+p.pa))+' <span class="tpe tpe'+esc(p.pe||"x")+'">'+esc(tpEstN(p.pe))+'</span>':'Fracción sin padre'):(p.nh>0?p.nh+(p.nh===1?" fracción":" fracciones"):"—");
- return '<tr class="tpr'+(p.e!=="ACTIVO"?" tpno":"")+'" onclick="tpAbrir('+p.id+')"><td>'+p.id+'</td><td><span class="tpe tpe'+esc(p.e||"x")+'">'+esc(tpEstN(p.e))+'</span></td><td><b>'+esc(p.n)+'</b><div class="sub">'+esc([p.m,p.c,p.cod].filter(Boolean).join(" · "))+(nota.length?' · '+nota.join(" · "):'')+'</div>'+(p.e!=="ACTIVO"?'<div class="tpmot">'+esc(tpMotivos(p).map(x=>x[0]).join(" · "))+'</div>':(TPC[p.id]?'<div class="tpmot ok">Corregido '+esc(fechaHora(TPC[p.id].fecha))+'</div>':''))+'</td><td>'+rel+'</td><td class="n">'+(p.s==null?"—":esc(Number(p.s)))+'</td><td class="n">'+pesos(p.pub)+'</td><td class="n">'+pesos(p.rev)+'</td><td class="n">'+pesos(p.cost)+'</td><td>'+esc(p.pv||"—")+'</td><td>'+(p.vto?fVto(p.vto):"—")+'</td><td>'+(p.web?"Sí":"No")+'</td><td>'+(p.fa?fechaHora(p.fa):"—")+'</td></tr>'}
+ return '<tr class="tpr'+(p.e!=="ACTIVO"?" tpno":"")+'" onclick="tpAbrir('+p.id+')"><td>'+p.id+'</td><td><span class="tpe tpe'+esc(p.e||"x")+'">'+esc(tpEstN(p.e))+'</span></td><td><b>'+esc(p.n)+'</b><div class="sub">'+esc([p.m,p.c,p.cod].filter(Boolean).join(" · "))+(nota.length?' · '+nota.join(" · "):'')+'</div>'+(p.e!=="ACTIVO"?'<div class="tpmot">'+esc(tpMotivos(p).map(x=>x[0]).join(" · "))+'</div>':(TPC[p.id]?'<div class="tpmot ok">Corregido '+esc(fechaHora(TPC[p.id].fecha))+'</div>':''))+'</td><td>'+rel+'</td><td class="n">'+(p.s==null?"—":esc(Number(p.s)))+'</td><td class="n">'+pesos(p.pub)+'</td><td class="n">'+pesos(p.rev)+'</td><td class="n">'+pesos(p.cost)+'</td><td>'+esc(p.pv||"—")+(p.alt?'<div class="sub">También en: '+esc(p.alt)+'</div>':'')+'</td><td>'+(p.vto?fVto(p.vto):"—")+'</td><td>'+(p.web?"Sí":"No")+'</td><td>'+(p.fa?fechaHora(p.fa):"—")+'</td></tr>'}
 /* Ficha completa: todas las columnas del producto y todo lo relacionado. */
 const TP_LBL={id_producto:"ID",codigo_interno:"Código interno",nombre:"Nombre",categoria:"Categoría",tiene_iva:"Tiene IVA",es_fraccion:"Es fracción",tipo_fraccion:"Tipo de fracción",stock_actual:"Stock actual",stock_minimo:"Stock mínimo",estado:"Estado",fecha_alta:"Fecha de alta",fecha_actualizacion:"Última actualización",marca:"Marca",descripcion:"Descripción",imagen_url:"Imagen",visible_web:"Visible en la web",usuario_actualizacion:"Actualizado por",precio_referencia:"Precio de referencia",imagen_url_opcion:"Imagen opcional",imagen_intentada_at:"Búsqueda de imagen",fuente_url:"Página de origen",imagen_intentos:"Intentos de imagen",stock_confirmado_at:"Stock confirmado",id_producto_padre:"ID del padre",cantidad_fraccion:"Cantidad de la fracción",percepcion_pct:"Percepción %",retencion_pct:"Retención %",codigo_ean:"Código de barras",descuento_pct:"Descuento 1 %",es_insumo:"Es insumo",ingresos_base:"Ingresos base",ingresos_base_hasta:"Ingresos base hasta",vencimiento:"Vencimiento",stock_referencia:"Stock de referencia",seccion:"Sección",costo_base:"Costo base",iva_pct:"IVA %",receta_id_producto:"Receta: producto",receta_pct:"Receta %",receta_cantidad:"Receta: cantidad",id_proveedor:"ID del proveedor",descuento_02_pct:"Descuento 2 %",descuento_03_pct:"Descuento 3 %",
  id_precio:"ID del precio",costo_unitario:"Costo unitario",margen_publico:"Margen público %",precio_publico:"Precio público",margen_reventa:"Margen reventa %",precio_reventa:"Precio reventa",
@@ -60,9 +60,26 @@ function tpVal(k,v){if(v==null||v==="")return '<span class="sub">—</span>';if(
 function tpObj(o){if(!o)return '<p class="sub">No tiene.</p>';return '<div class="tpkv">'+Object.keys(o).map(k=>'<div><span>'+esc(TP_LBL[k]||k.replace(/_/g," "))+'</span><b>'+tpVal(k,o[k])+'</b></div>').join("")+'</div>'}
 function tpLista(a){if(!a||!a.length)return '<p class="sub">No tiene.</p>';const ks=Object.keys(a[0]).filter(k=>k!=="id_producto");
  return '<div style="overflow:auto"><table><thead><tr>'+ks.map(k=>'<th>'+esc(TP_LBL[k]||k.replace(/_/g," "))+'</th>').join("")+'</tr></thead><tbody>'+a.map(r=>'<tr>'+ks.map(k=>'<td>'+tpVal(k,r[k])+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>'}
-async function tpAbrir(id){TPF={id:id,d:null};TPFERR="";tpFicha();const r=await adm("todos_ficha",{id:id});if(!TPF||TPF.id!==id)return;
+async function tpAbrir(id){TPF={id:id,d:null};TPAQ="";TPAP=null;TPAL="";TPAN="";TPAMSG="";TPFERR="";tpFicha();const r=await adm("todos_ficha",{id:id});if(!TPF||TPF.id!==id)return;
  if(r.ok&&r.j)TPF.d=r.j;else TPFERR=(r.j&&r.j.error)||"No se pudo traer el producto.";tpFicha()}
-function tpCerrar(){TPF=null;TPCN="";document.getElementById("capa").innerHTML=""}
+let TPAQ="",TPAP=null,TPAL="",TPAN="",TPAMSG="",TPABUSY=false;
+function tpAltHtml(d){const as=d.alternativas||[];const O={compras:"le compraste",Ly:"lo pediste",panel:"cargado en el panel"};
+ let h='<h3>Buscar también en</h3>'+(TPAMSG?'<p class="ok">'+esc(TPAMSG)+'</p>':'');
+ h+=as.length?'<div class="tprel">'+as.map(a=>'<span class="tpalt"><b>'+esc(a.prov||"Link")+'</b>'+(a.link?' <a href="'+esc(a.link)+'" target="_blank" rel="noopener noreferrer">Abrir</a>':'')+(a.nota?' <span class="sub">'+esc(a.nota)+'</span>':'')+' <span class="sub">('+esc(O[a.origen]||a.origen)+')</span> <button type="button"'+(TPABUSY?" disabled":"")+' onclick="tpAltQuitar('+Number(a.id)+')">Quitar</button></span>').join("")+'</div>':'<p class="sub">Todavía no tiene otro lugar donde buscarlo.</p>';
+ const q=nrm(TPAQ),ps=(d.provs||[]).filter(x=>q&&nrm(x.n).includes(q)&&!as.some(a=>a.pid===x.id)).slice(0,8),sel=(d.provs||[]).find(x=>x.id===TPAP);
+ h+='<div class="tpaltadd"><input type="search" placeholder="Buscar proveedor…" value="'+esc(TPAQ)+'" oninput="TPAQ=this.value;tpFicha()">'+
+  (ps.length?'<div class="opc">'+ps.map(x=>'<button type="button" class="'+(x.id===TPAP?"sel":"")+'" onclick="TPAP='+x.id+';tpFicha()">'+esc(x.n)+'</button>').join("")+'</div>':'')+
+  (sel?'<p class="sub">Elegido: <b>'+esc(sel.n)+'</b></p>':'')+
+  '<input placeholder="Link (opcional): https://…" value="'+esc(TPAL)+'" oninput="TPAL=this.value"><input placeholder="Nota (opcional)" maxlength="200" value="'+esc(TPAN)+'" oninput="TPAN=this.value">'+
+  '<button type="button" class="neg"'+(TPABUSY?" disabled":"")+' onclick="tpAltAgregar()">Agregar</button></div>';
+ return h}
+async function tpAltAgregar(){if(!TPF||!TPF.d||TPABUSY)return;const id=TPF.id;TPABUSY=true;TPAMSG="";tpFicha();
+ const r=await adm("prod_alt_agregar",{id:id,prov:TPAP,link:TPAL.trim(),nota:TPAN.trim()});TPABUSY=false;if(!TPF||TPF.id!==id)return;
+ if(r.ok&&r.j){TPF.d=r.j;TPAQ="";TPAP=null;TPAL="";TPAN="";TPAMSG="Guardado.";tpAltLista(id,r.j)}else TPAMSG=(r.j&&r.j.error)||"No se pudo guardar.";tpFicha()}
+async function tpAltQuitar(aid){if(!TPF||TPABUSY)return;const id=TPF.id;TPABUSY=true;TPAMSG="";tpFicha();const r=await adm("prod_alt_quitar",{id:aid});TPABUSY=false;if(!TPF||TPF.id!==id)return;
+ if(r.ok&&r.j){TPF.d=r.j;TPAMSG="Quitado.";tpAltLista(id,r.j)}else TPAMSG=(r.j&&r.j.error)||"No se pudo quitar.";tpFicha()}
+function tpAltLista(id,d){const x=(Array.isArray(TP)?TP:[]).find(p=>p.id===id);if(x){const n=(d.alternativas||[]).map(a=>a.prov||"link").join(", ");x.alt=n||null}}
+function tpCerrar(){TPAQ="";TPAP=null;TPAL="";TPAN="";TPAMSG="";TPF=null;TPCN="";document.getElementById("capa").innerHTML=""}
 function tpFicha(){if(!TPF)return;const d=TPF.d,p=d&&d.producto;let h='<div class="cmod" onclick="if(event.target===this)tpCerrar()"><div class="ecard skmod tpficha">';
  if(!d){h+=(TPFERR?'<p class="ok">'+esc(TPFERR)+'</p>':'<p class="sub">Cargando…</p>')+'<div class="opc" style="justify-content:flex-end"><button type="button" onclick="tpCerrar()">Cerrar</button></div></div></div>';document.getElementById("capa").innerHTML=h;return}
  const img=p.imagen_url||p.imagen_url_opcion;
@@ -74,7 +91,7 @@ function tpFicha(){if(!TPF)return;const d=TPF.d,p=d&&d.producto;let h='<div clas
  h+='<h3>Datos del producto</h3>'+tpObj(p);
  h+='<h3>Precio</h3>'+tpObj(d.precio);
  h+='<h3>Ofertas</h3>'+tpLista(d.ofertas);
- h+='<h3>Proveedor</h3><p>'+esc(d.proveedor||"Sin proveedor")+'</p>';
+ h+='<h3>Proveedor</h3><p>'+esc(d.proveedor||"Sin proveedor")+'</p>'+tpAltHtml(d);
  h+='<h3>Lista del proveedor</h3>'+tpObj(d.lista);
  if(d.duplicado)h+='<h3>Desactivado por duplicado</h3>'+tpObj({usuario_responsable:d.duplicado.por,fecha_registro:d.duplicado.at});
  h+='<h3>Últimos movimientos de stock</h3>'+tpLista(d.movimientos);

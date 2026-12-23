@@ -1,0 +1,3 @@
+-- Ly 23/12 "cada producto puede tener un espacio para guardar opcional": migración panel_producto_alternativa
+-- (tabla panel_producto_alternativa; panel_producto_alt_agregar/quitar; panel_todos_producto con 'alternativas' y 'provs';
+-- panel_todos_productos con 'alt'). Precarga: Magistral 215Ml (158) Garra y Salas; 62 por compras a otro proveedor.

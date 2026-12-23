@@ -234,6 +234,8 @@ export default {
         prod_corregir: () => Number.isInteger(b.id) && (b.nota == null || txt(b.nota, 500)) && Array.isArray(b.motivos) && b.motivos.length <= 20 && b.motivos.every(x => typeof x === "string" && x.length <= 200) && ["panel_producto_corregir", { p_id: b.id, p_nota: b.nota || "", p_motivos: b.motivos }],
         margen_guardar: () => Number.isInteger(b.id) && num(b.margen) && b.margen >= 0 && b.margen <= 1000 && ["panel_margen_guardar", { p_id: b.id, p_margen: b.margen }],
         todos_ficha: () => Number.isInteger(b.id) && ["panel_todos_producto", { p_id: b.id }],
+        prod_alt_agregar: () => Number.isInteger(b.id) && (b.prov === null || Number.isInteger(b.prov)) && txt(b.link || "", 500) && txt(b.nota || "", 200) && ["panel_producto_alt_agregar", { p_prod: b.id, p_prov: b.prov, p_link: b.link || "", p_nota: b.nota || "" }],
+        prod_alt_quitar: () => Number.isInteger(b.id) && ["panel_producto_alt_quitar", { p_id: b.id }],
         prod_duplicado: () => Number.isInteger(b.id) && typeof b.marcar === "boolean" && ["panel_producto_duplicado", { p_id: b.id, p_marcar: b.marcar }],
         caja_pedir: () => /^\d{4,8}$/.test(String(b.pin || "")) && ["panel_caja_pedir", { p_pin: String(b.pin) }],
         usuarios_lista: () => ["panel_usuarios_lista", {}],

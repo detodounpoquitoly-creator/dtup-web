@@ -201,3 +201,5 @@
 .pvdif{font-size:12px;font-weight:600;color:#52525b}.pvdif.up{color:#111113}.pvdif.dn{color:#71717a}
 .cgaviso{border:1px solid #111113;background:#fff}.cgavl{margin:-4px 0 8px;font-size:13px;color:#3f3f46;border-left:3px solid #111113;padding-left:8px}
 .pvin::placeholder{color:#52525b;opacity:1}
+.tpalt{display:inline-flex;gap:6px;align-items:center;border:1px solid #d4d4d8;border-radius:8px;padding:4px 8px;margin:0 6px 6px 0}
+.tpaltadd{display:grid;gap:6px;margin-top:8px}
