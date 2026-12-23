@@ -10,3 +10,8 @@ Worker vivo 71be2215a64723cd.
 - Comparación: 'pred' (Neto final que quedaría), pd1/pd2 (descuentos del producto), 'dejados'.
 - Pantalla: columna Decidir primero; cartel de confirmación en la fila (Sí, cambiar / Cancelar) que avisa si el descuento del comprobante difiere del del producto.
 Worker vivo 8aed6ffe16e8ea53.
+
+## Descuento del comprobante pasa al producto (Ly 23/12 13:16 "Sí, también el descuento"; aplicado 17:58)
+- panel_costo_ingreso_decidir 'aplicar': además de costo_base, pone descuento_pct/02/03 del renglón del comprobante; auditoría guarda descuentos antes/después.
+- panel_costo_comparacion: 'pred' usa los descuentos del comprobante.
+- Texto del cartel parcheado directo sobre el vivo (18d3b93e → 7b804609). OJO: el vivo incluye la columna Web de otra tarea (tabla panel_costo_web); las fuentes locales no la tienen.
