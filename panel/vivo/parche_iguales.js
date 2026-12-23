@@ -1,0 +1,23 @@
+const fs=require("fs");
+const live=fs.readFileSync(process.argv[2],"utf8");
+const i=live.indexOf("const APP_JS = "),j=live.indexOf(";\n",i);
+let js=JSON.parse(live.slice(i+15,j));
+const R=(a,b)=>{const n=js.split(a).length-1;if(n!==1)throw new Error("ancla "+n+": "+a.slice(0,80));js=js.replace(a,()=>b)};
+// 1) iguales + Decidir
+R(`NOM={neto:"Neto final",ingreso:"Ingreso",web:"Web"},dec=x=>{if(x.hijo&&x.rev)`,
+`NOM={neto:"Neto final",ingreso:"Ingreso",web:"Web"},pc=v=>N(v).toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2}),igu=x=>{const w=x.web;if(!w||w.p==null)return null;if(!x.hijo&&x.nuevo==="web"&&w.c01!=null){const g=x.ing,b=g||x.sis;if(b&&b.c01!=null&&Math.abs(N(w.c01)-N(b.c01))<=1){const ds=[N(b.d1),N(b.d2),N(b.d3)].filter(v=>v>0).map(v=>pc(v).replace(/,00$/,"")+" %");return{f:w.f,t:ds.length?"la web no cuenta con el "+ds.join(" y ")+" de descuento que s\\xED tiene "+(g?"el ingreso":"el Neto final"):""}}}return!x.rev&&w.res==="Igual"?{f:w.f,t:""}:null},dec=x=>{if(igu(x))return"<b>NO HAY PARA DECIDIR</b>";if(x.hijo&&x.rev)`);
+R(`(up?"Aumentar":"Bajar")`,`(up?"Subir":"Bajar")`);
+// 2) calc rows: solo datos reales con fecha
+R(`ren=(nom,k)=>"<tr><td><b>"+nom+"</b></td>"+(k?[pesos(N(k.c01)),N(k.d1)+" %",pesos(N(k.d1s)),pesos(N(k.c02)),N(k.d2)+" %",pesos(N(k.d2s)),pesos(N(k.c03)),N(k.ivap)+" %",pesos(N(k.ivas)),N(k.piibbp)+" %",pesos(N(k.piibbs)),N(k.pivap)+" %",pesos(N(k.pivas)),"<b>"+pesos(N(k.fin))+"</b>"].map(v=>'<td class="n">'+v+"</td>").join(""):'<td colspan="14" class="sub">Sin datos</td>')+"</tr>"`,
+`pp=v=>pc(v).replace(/,00$/,""),ren=(nom,k,f)=>"<tr><td><b>"+nom+"</b></td>"+(k?[pc(k.c01),N(k.d1)?pp(k.d1):"",N(k.d1)?pc(k.d1s):"",N(k.d1)?pc(k.c02):"",N(k.d2)?pp(k.d2):"",N(k.d2)?pc(k.d2s):"",N(k.d2)||N(k.d3)?pc(k.c03):"",N(k.ivap)?pp(k.ivap):"",N(k.ivap)?pc(k.ivas):"",N(k.piibbp)?pp(k.piibbp):"",N(k.piibbp)?pc(k.piibbs):"",N(k.pivap)?pp(k.pivap):"",N(k.pivap)?pc(k.pivas):"","<b>"+pc(k.fin)+"</b>",pvqF(f)].map(v=>'<td class="n">'+v+"</td>").join(""):'<td colspan="13"></td><td class="n sub">Sin comprobante</td><td></td>')+"</tr>",ren1=(nom,v,f,sin)=>"<tr><td><b>"+nom+'</b></td><td colspan="13"></td><td class="n">'+(v==null?'<span class="sub">'+sin+"</span>":"<b>"+pc(v)+"</b>")+'</td><td class="n">'+(v==null?"":pvqF(f))+"</td></tr>"`);
+// 3) fila: resultado IGUALES ocupando Neto final..Web/Lista
+R(`fila=x=>{const g=x.ing,w=x.web,nv=NOM[x.nuevo]||"Neto final",hay=x.sis||g||w&&w.calc;let h="<tr><td>"+dec(x)+"</td><td>"+esc(x.n)+(x.rev?'<div class="sub"><b>Para revisar</b></div>':"")+'</td><td class="n">'`,
+`fila=x=>{const g=x.ing,w=x.web,nv=NOM[x.nuevo]||"Neto final",hay=x.neto!=null||g||w,iq=igu(x);let h="<tr><td>"+dec(x)+"</td><td>"+esc(x.n)+(x.rev?'<div class="sub"><b>Para revisar</b></div>':"")+"</td>"+(iq?'<td colspan="4"><b>IGUALES ('+pvqF(iq.f)+")</b>"+(iq.t?" \\u2014 Diferencia: "+iq.t:"")+"</td>":'<td class="n">'`);
+R(`'<span class="sub">Sin leer todav\\xEDa</span>')(w)+"</td><td>"+(hay?`,`'<span class="sub">Sin leer todav\\xEDa</span>')(w)+"</td>")+"<td>"+(hay?`);
+R(`<th>PIVA $</th><th>Final</th></tr></thead><tbody>'+ren("Neto final",x.sis)+ren("Ingreso",g)+ren("Web",w&&w.calc)+'</tbody></table><p class="sub">Neto final: lo que da hoy el Costo-01 del sistema con los descuentos e impuestos del producto'+(x.sis&&x.neto!=null&&Math.abs(N(x.sis.fin)-N(x.neto))>=.01?" (el guardado es "+pesos(N(x.neto))+")":"")+"."+(g?" Ingreso: del comprobante "+esc(g.comp||"")+(N(g.d3)>0?", tambi\\xE9n tiene Desc-03 de "+N(g.d3)+" % (incluido en Costo-03)":"")+".":"")+(w&&w.calc?" Web: el Costo-01 es el precio de la web ("+pesos(N(w.p))+") sin IVA, con los descuentos del producto.":"")+"</p>`,
+`<th>PIVA $</th><th>Final</th><th>Fecha</th></tr></thead><tbody>'+ren1("Neto final",x.neto,x.neto_f,"Sin costo")+ren("Ingreso",g,g&&g.f)+ren1(x.web_lista?"Lista":"Web",w?w.p:null,w&&w.f,w?"No encontrado":"Sin leer todav\\xEDa")+'</tbody></table><p class="sub">Neto final: el guardado en el sistema.'+(g?" Ingreso: del comprobante "+esc(g.comp||"")+(N(g.d3)>0?", tambi\\xE9n tiene Desc-03 de "+N(g.d3)+" % (incluido en Costo-03)":"")+".":"")+(w&&w.p!=null?" Web: el precio tal cual vino de la web.":"")+"</p>`);
+// 4) resumen
+R(`". Aumentar o Bajar cambia el Costo-01`,`(x=>x?" \\xB7 "+x+" para revisar que son iguales con diferencia de descuento (no hay para decidir)":"")((q.filas||[]).filter(x=>x.rev&&igu(x)).length)+". Subir o Bajar cambia el Costo-01`);
+new Function(js);
+const out=live.slice(0,i+15)+JSON.stringify(js)+live.slice(j);
+fs.writeFileSync("/tmp/live_igu.js",out);fs.writeFileSync("/tmp/app_igu.js",js);console.log("ok");
