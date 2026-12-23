@@ -256,6 +256,9 @@ export default {
         prov_agregar: () => Number.isInteger(b.prov) && Number.isInteger(b.id) && ["panel_proveedor_producto_agregar", { p_prov: b.prov, p_prod: b.id }],
         prov_buscar: () => txt(b.q || "", 80) && ["panel_proveedor_buscar_productos", { p_q: b.q || "" }],
         prov_comprobantes: () => Number.isInteger(b.id) && ["panel_proveedor_comprobantes", { p_id: b.id }],
+        prov_costo_estado: () => Number.isInteger(b.id) && ["panel_costo_estado", { p_id: b.id }],
+        prov_costo_pedir: () => Number.isInteger(b.id) && ["panel_costo_pedir", { p_id: b.id }],
+        prov_costo_resolver: () => Number.isInteger(b.id) && (b.dif === null || Number.isInteger(b.dif)) && ["confirmar", "dejar"].includes(b.accion) && ["panel_costo_resolver", { p_id: b.id, p_dif: b.dif, p_accion: b.accion }],
         prov_datos: () => Number.isInteger(b.id) && txt(b.rs, 200) && txt(b.cuit || "", 15) && txt(b.tel || "", 30) && txt(b.cont || "", 120) && txt(b.mail || "", 150)
           && ["panel_proveedor_datos_guardar", { p_id: b.id, p_rs: b.rs, p_cuit: b.cuit || "", p_tel: b.tel || "", p_cont: b.cont || "", p_mail: b.mail || "" }],
         prov_ficha: () => Number.isInteger(b.id) && b.f && typeof b.f === "object" && !Array.isArray(b.f) && JSON.stringify(b.f).length <= 5000

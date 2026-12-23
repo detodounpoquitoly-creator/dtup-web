@@ -450,12 +450,15 @@ export async function COMPLETAR_PROVEEDOR(_req: NextRequest, { params }: { param
   if (rol !== "administrador") return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const idProv = parseInt((await params).id);
   if (!idProv) return NextResponse.json({ error: "Proveedor inválido" }, { status: 400 });
-  const { data: prov } = await sb.from("proveedores").select("id_proveedor,cuit,telefono,email,contacto").eq("id_proveedor", idProv).maybeSingle();
+  const { data: prov } = await sb.from("proveedores").select("id_proveedor,razon_social,cuit,telefono,email,contacto").eq("id_proveedor", idProv).maybeSingle();
   if (!prov) return NextResponse.json({ error: "Proveedor no encontrado" }, { status: 404 });
   const { data: comps } = await sb.from("comprobantes_compra").select("id_comprobante,imagen_path,numero_comprobante,fecha_comprobante,tipo_comprobante")
     .eq("id_proveedor", idProv).not("imagen_path", "is", null).not("tipo_comprobante", "in", '("TRANSFERENCIA","PAGO")')
     .order("fecha_comprobante", { ascending: false }).order("id_comprobante", { ascending: false }).limit(3);
-  if (!comps?.length) return NextResponse.json({ error: "Este proveedor no tiene comprobantes con archivo para leer." }, { status: 404 });
+  if (!comps?.length) {
+    const { data: g } = await sb.rpc("panel_proveedor_completar_datos", { p_id: idProv, p_comp: null, p_d: {} });
+    return NextResponse.json({ ok: true, comprobante: null, puestos: {}, alta: g?.alta ?? null, aviso: "Este proveedor no tiene comprobantes con archivo para leer." });
+  }
   const anthropicKey = process.env.ANTHROPIC_API_KEY;
   const fallos: string[] = [];
   for (const c of comps) {
@@ -479,12 +482,11 @@ export async function COMPLETAR_PROVEEDOR(_req: NextRequest, { params }: { param
     const txt = (v: unknown, max: number) => { const t = typeof v === "string" ? v.trim() : ""; return t && t.toLowerCase() !== "null" ? t.slice(0, max) : null; };
     const cuitDoc = String(datos.cuit ?? "").replace(/\D/g, ""), cuitProv = String(prov.cuit ?? "").replace(/\D/g, "");
     if (cuitDoc && cuitProv && cuitDoc !== cuitProv) { fallos.push(`${c.numero_comprobante}: el CUIT del documento (${cuitDoc}) no es el del proveedor`); continue; }
-    const leidos = { telefono: txt(datos.telefono, 30), email: txt(datos.email, 150), contacto: txt(datos.contacto, 120) };
-    const cambios: Record<string, string> = {};
-    if (!prov.telefono && leidos.telefono) cambios.telefono = leidos.telefono;
-    if (!prov.email && leidos.email && /@/.test(leidos.email)) cambios.email = leidos.email;
-    if (!prov.contacto && leidos.contacto) cambios.contacto = leidos.contacto;
-    return NextResponse.json({ ok: true, comprobante: c.numero_comprobante, fecha: c.fecha_comprobante, leidos, cambios });
+    const leidos = { razon_social: txt(datos.razon_social, 200), cuit: cuitDoc.length === 11 ? cuitDoc : null, telefono: txt(datos.telefono, 30), email: txt(datos.email, 150), contacto: txt(datos.contacto, 120) };
+    // Ly 23/12: se completan solos los datos vacíos (no pisa lo cargado). Lo guarda la base, con auditoría.
+    const { data: g, error: ge } = await sb.rpc("panel_proveedor_completar_datos", { p_id: idProv, p_comp: c.id_comprobante, p_d: leidos });
+    if (ge) return NextResponse.json({ error: `Leído, pero no se pudo guardar: ${ge.message}` }, { status: 500 });
+    return NextResponse.json({ ok: true, comprobante: c.numero_comprobante, fecha: c.fecha_comprobante, leidos, puestos: g?.puestos ?? {}, alta: g?.alta ?? null });
   }
   return NextResponse.json({ error: `No se pudieron leer los datos del proveedor. ${fallos.join(". ")}` }, { status: 502 });
 }

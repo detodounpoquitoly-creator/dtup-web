@@ -1,0 +1,3 @@
+-- Ly 23/12: aplicadas como migraciones panel_proveedor_datos_desde_comprobante y panel_costo_comparar_web
+-- (tablas panel_costo_corrida y panel_costo_diferencia; funciones panel_costo_estado/pedir/cargar/resolver,
+-- panel_proveedor_completar_datos; panel_proveedores_lista con 'ct' y 'cd'). Ver definiciones en la base.
