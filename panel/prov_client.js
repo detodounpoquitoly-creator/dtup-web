@@ -21,8 +21,31 @@ function pvAbrir(id){const p=pvDe(id);if(!p)return;PVID=id;PVMSG="";PVCOMP=null;
  PV_IMP.forEach(x=>["lista","web"].forEach(b=>{if(f[b+"_"+x[0]+"_con"]==null)f[b+"_"+x[0]+"_con"]=false;if(f[b+"_"+x[0]+"_pct"]===undefined)f[b+"_"+x[0]+"_pct"]=null}));
  const altaPre=!f.alta&&!!p.pa;if(altaPre)f.alta=String(p.pa).slice(0,10);
  PVE={rs:p.rs||"",cuit:p.cuit||"",tel:p.tel||"",cont:p.cont||"",mail:p.mail||"",f:f,altaPre:altaPre};
- if(f.datos_comp==null&&(!p.rs||!p.cuit||!p.tel||!p.cont||!p.mail))setTimeout(pvCompletar,0);PVP=null;PVPQ="";PVPRES=null;PVPQUI=null;PVPMOV=null;PVPMSG="";PVC=null;PVCBUSY=false;vista="proveedor";pintar();window.scrollTo(0,0);pvpCargar();pvcCargar()}
+ if(f.datos_comp==null&&(!p.rs||!p.cuit||!p.tel||!p.cont||!p.mail))setTimeout(pvCompletar,0);PVP=null;PVPQ="";PVPRES=null;PVPQUI=null;PVPMOV=null;PVPMSG="";PVC=null;PVCBUSY=false;vista="proveedor";pintar();window.scrollTo(0,0);pvpCargar();pvcCargar();PVK=null;PVKTODOS=false;PVKVER={};pvqCargar()}
 let PVC=null,PVCBUSY=false;
+let PVK=null,PVKTODOS=false,PVKVER={};
+async function pvqCargar(){const id=PVID;const r=await adm("prov_costo_comp",{id:id});if(PVID!==id)return;PVK=r.ok&&r.j?r.j:{error:(r.j&&r.j.error)||"No se pudo leer la comparación de costos."};if(vista==="proveedor")pvRe()}
+function pvqF(d){if(!d)return "Sin fecha";const p=String(d).slice(0,10).split("-");return p[2]+"/"+p[1]+"/"+p[0]}
+function pvqVer(id){PVKVER[id]=!PVKVER[id];pvRe()}
+function pvqTodos(){PVKTODOS=!PVKTODOS;pvRe()}
+function pvqHtml(){if(!PVK)return '<div class="ecard pvsec"><p class="cgpaso">Comparación de costos</p><p class="sub">Cargando…</p></div>';
+ if(PVK.error)return '<div class="ecard pvsec"><p class="cgpaso">Comparación de costos</p><p class="sub">'+esc(PVK.error)+'</p></div>';
+ const q=PVK,fs=(q.filas||[]).filter(x=>PVKTODOS||x.rev),N=v=>Number(v);
+ const fila=x=>{const g=x.ing,nv=x.nuevo==="ingreso"?"Ingreso":"Neto final";
+  let h='<tr><td>'+esc(x.n)+(x.rev?'<div class="sub"><b>Para revisar</b></div>':'')+'</td>'+
+   '<td class="n">'+(x.neto==null?"Sin costo":pesos(N(x.neto)))+'<div class="sub">'+pvqF(x.neto_f)+'</div></td>'+
+   '<td class="n">'+(g?pesos(N(g.fin))+'<div class="sub">'+pvqF(g.f)+'</div>':'Sin comprobante')+'</td>'+
+   '<td>'+(x.res_ing?'<b>'+esc(x.res_ing)+'</b>':'—')+'<div class="sub">Manda: '+nv+'</div></td>'+
+   '<td class="sub">Sin leer todavía</td>'+
+   '<td>'+(g?'<button type="button" onclick="pvqVer('+Number(x.id)+')">'+(PVKVER[x.id]?"Ocultar cálculo":"Ver cálculo")+'</button>':'')+'</td></tr>';
+  if(g&&PVKVER[x.id])h+='<tr><td colspan="6"><div class="pvqcalc"><table><thead><tr><th>Costo-01</th><th>Desc-01 %</th><th>Desc-01 $</th><th>Costo-02</th><th>Desc-02 %</th><th>Desc-02 $</th><th>Costo-03</th><th>IVA %</th><th>IVA $</th><th>PIIBB %</th><th>PIIBB $</th><th>PIVA %</th><th>PIVA $</th><th>Final</th></tr></thead><tbody><tr>'+
+   [pesos(N(g.c01)),N(g.d1)+" %",pesos(N(g.d1s)),pesos(N(g.c02)),N(g.d2)+" %",pesos(N(g.d2s)),pesos(N(g.c03)),N(g.ivap)+" %",pesos(N(g.ivas)),N(g.piibbp)+" %",pesos(N(g.piibbs)),N(g.pivap)+" %",pesos(N(g.pivas)),'<b>'+pesos(N(g.fin))+'</b>'].map(v=>'<td class="n">'+v+'</td>').join("")+
+   '</tr></tbody></table><p class="sub">Del comprobante '+esc(g.comp||"")+(N(g.d3)>0?' · también tiene Desc-03 de '+N(g.d3)+' % (incluido en Costo-03)':'')+'.</p></div></td></tr>';
+  return h};
+ return '<div class="ecard pvsec"><div class="pvcab"><p class="cgpaso">Comparación de costos ('+N(q.revision)+' para revisar)</p><button type="button" onclick="pvqTodos()">'+(PVKTODOS?"Ver solo los para revisar":"Ver todos ("+N(q.total)+")")+'</button></div>'+
+  '<p class="sub">Cada producto compara su Neto final con el Ingreso (último comprobante) y la Web o Lista, pasados por la tabla de comparaciones hasta el costo final. Manda la fecha más nueva; si es Mayor o Menor queda para revisar.</p>'+
+  '<p class="sub">'+N(q.total)+' productos: '+N(q.revision)+' para revisar · '+N(q.igual)+' iguales · '+N(q.neto_mas_nuevo)+' con el Neto final más nuevo · '+N(q.sin_ingreso)+' sin comprobante de ingreso'+(N(q.sin_neto)?' · '+N(q.sin_neto)+' sin Neto final':'')+'. Aumentar o Bajar se activa cuando elijas el costo único.</p>'+
+  (fs.length?'<div class="pvqwrap"><table><thead><tr><th>Producto</th><th class="n">Neto final</th><th class="n">Ingreso</th><th>Resultado</th><th>Web / Lista</th><th></th></tr></thead><tbody>'+fs.map(fila).join("")+'</tbody></table></div>':'<p class="sub">No hay productos para revisar.</p>')+'</div>'}
 async function pvcCargar(){const id=PVID;const r=await adm("prov_costo_estado",{id:id});if(PVID!==id)return;PVC=r.ok&&r.j?r.j:{error:(r.j&&r.j.error)||"No se pudo leer la comparación."};if(vista==="proveedor")pvRe()}
 function pvcLista(j){const p=pvDe(PVID);if(p){p.cd=(j.difs||[]).length;p.ct=!!j.toca}}
 async function pvcPedir(){if(PVCBUSY)return;const id=PVID;PVCBUSY=true;pvRe();const r=await adm("prov_costo_pedir",{id:id});PVCBUSY=false;if(PVID!==id)return;
@@ -93,7 +116,7 @@ function pintarProvFicha(m){const p=pvDe(PVID);if(!p||!PVE){vista="proveedores";
   (PVCOMPL?'<p class="sub">Completando los datos vacíos con el último comprobante…</p>':'')+'</div>';
  h+=pvFuenteHtml(p)+pvBloque("lista")+pvBloque("web");h+=pvpCardHtml();
  h+='<div class="ecard pvsec"><div class="pvcab"><p class="cgpaso">Botón Actualizar</p><span class="opc">'+pvBtn(!f.actualizar,"Off","pvSet(&quot;actualizar&quot;,false)")+pvBtn(!!f.actualizar,"On","pvSet(&quot;actualizar&quot;,true)")+'</span></div>'+
-  '<label class="pvpct">Repetición de recordatorio: cada <input inputmode="numeric" maxlength="3" value="'+esc(f.recordatorio_dias==null?"":f.recordatorio_dias)+'" oninput="pvTxt(&quot;recordatorio_dias&quot;,this.value.trim()===&quot;&quot;?null:Number(this.value))"> días</label>'+pvcHtml()+'</div>'+pvcDifHtml();
+  '<label class="pvpct">Repetición de recordatorio: cada <input inputmode="numeric" maxlength="3" value="'+esc(f.recordatorio_dias==null?"":f.recordatorio_dias)+'" oninput="pvTxt(&quot;recordatorio_dias&quot;,this.value.trim()===&quot;&quot;?null:Number(this.value))"> días</label>'+pvcHtml()+'</div>'+pvcDifHtml()+pvqHtml();
  h+='<div class="pvguardar"><button type="button" class="neg"'+(PVBUSY?" disabled":"")+' onclick="pvGuardar()">'+(PVBUSY?"Guardando…":"Guardar cambios")+'</button>'+(f.modificado_at?'<span class="sub">Última modificación: '+esc(fAR(f.modificado_at))+(f.modificado_por?' · '+esc(f.modificado_por):'')+'</span>':'')+'</div>';
  h+='<div class="ecard pvsec"><div class="pvcab"><p class="cgpaso">Cuenta corriente</p><button type="button" onclick="pvComp()">'+(PVVER?"Ocultar comprobantes":"Comprobantes ("+Number(p.nc||0)+")")+'</button></div>'+
   '<div class="pvcta"><span>Saldo: <b>'+(p.saldo==null?"Sin cuenta":pesos(p.saldo))+'</b></span><span>Fecha: <b>'+pvFecha(p.sf)+'</b></span></div>'+(PVVER?pvCompHtml():'')+'</div>';

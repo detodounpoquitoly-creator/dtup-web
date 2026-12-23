@@ -258,6 +258,7 @@ export default {
         prov_agregar: () => Number.isInteger(b.prov) && Number.isInteger(b.id) && ["panel_proveedor_producto_agregar", { p_prov: b.prov, p_prod: b.id }],
         prov_buscar: () => txt(b.q || "", 80) && ["panel_proveedor_buscar_productos", { p_q: b.q || "" }],
         prov_comprobantes: () => Number.isInteger(b.id) && ["panel_proveedor_comprobantes", { p_id: b.id }],
+        prov_costo_comp: () => Number.isInteger(b.id) && ["panel_costo_comparacion", { p_id: b.id }],
         prov_costo_estado: () => Number.isInteger(b.id) && ["panel_costo_estado", { p_id: b.id }],
         prov_costo_pedir: () => Number.isInteger(b.id) && ["panel_costo_pedir", { p_id: b.id }],
         prov_costo_resolver: () => Number.isInteger(b.id) && (b.dif === null || Number.isInteger(b.dif)) && ["confirmar", "dejar"].includes(b.accion) && ["panel_costo_resolver", { p_id: b.id, p_dif: b.dif, p_accion: b.accion }],
