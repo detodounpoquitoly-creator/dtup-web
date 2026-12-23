@@ -15,3 +15,10 @@ Worker vivo 8aed6ffe16e8ea53.
 - panel_costo_ingreso_decidir 'aplicar': además de costo_base, pone descuento_pct/02/03 del renglón del comprobante; auditoría guarda descuentos antes/después.
 - panel_costo_comparacion: 'pred' usa los descuentos del comprobante.
 - Texto del cartel parcheado directo sobre el vivo (18d3b93e → 7b804609). OJO: el vivo incluye la columna Web de otra tarea (tabla panel_costo_web); las fuentes locales no la tienen.
+
+## Manda el más nuevo entre Neto final, Ingreso y Web + 3 renglones (Ly 23/12 15:10 y 15:14)
+- panel_costo_comparacion: 'nuevo' = neto|ingreso|web (fecha más nueva; empate: Neto, después Ingreso); res_nuevo; rev sobre el más nuevo; 'sis' (renglón Neto final con Costo-01 del sistema), web.calc (renglón Web: precio sin IVA + descuentos del producto); fraccionados ('hijo'): precio web tal cual, sin renglones ni botón.
+- panel_costo_web_decidir(p_prod, aplicar|dejar): Costo-01 = precio web sin IVA, descuentos del producto quedan, recalcular_producto; solo Ly; fraccionados rechazados.
+- Pantalla: botón según el más nuevo ("Según Web/Ingreso"), cartel para web, Ver cálculo con 3 renglones (Neto final, Ingreso, Web).
+- Balros: 65; 58 mandan por Web (leída 23/12); 18 para revisar (7 Mayor, 11 Menor), 40 iguales, 7 no encontrados. Simulación de los 18: Neto = previsión, revisión 0.
+Worker vivo f7aa71e142100a80 (sobre 7b804609; ahora las fuentes locales incluyen la columna Web).

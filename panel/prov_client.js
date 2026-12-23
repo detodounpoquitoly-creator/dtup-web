@@ -28,35 +28,42 @@ async function pvqCargar(){const id=PVID;const r=await adm("prov_costo_comp",{id
 function pvqF(d){if(!d)return "Sin fecha";const p=String(d).slice(0,10).split("-");return p[2]+"/"+p[1]+"/"+p[0]}
 function pvqVer(id){PVKVER[id]=!PVKVER[id];pvRe()}
 function pvqTodos(){PVKTODOS=!PVKTODOS;pvRe()}
-function pvqPedir(id,item,acc){PVKCONF={id:id,item:item,acc:acc};PVKMSG="";pvRe()}
+function pvqPedir(id,item,acc,src){PVKCONF={id:id,item:item,acc:acc,src:src||"ingreso"};PVKMSG="";pvRe()}
 function pvqCancelar(){PVKCONF=null;pvRe()}
-async function pvqConfirmar(){const c=PVKCONF;if(!c||PVKBUSY)return;PVKBUSY=true;pvRe();const r=await adm("prov_costo_ing",{prod:c.id,item:c.item,accion:c.acc});PVKBUSY=false;
+async function pvqConfirmar(){const c=PVKCONF;if(!c||PVKBUSY)return;PVKBUSY=true;pvRe();const r=c.src==="web"?await adm("prov_costo_web",{prod:c.id,accion:c.acc}):await adm("prov_costo_ing",{prod:c.id,item:c.item,accion:c.acc});PVKBUSY=false;
  if(r.ok&&r.j){PVK=r.j;PVKCONF=null;PVKMSG=c.acc==="aplicar"?"Costo cambiado y recalculado.":"Se dejó el costo como estaba."}else PVKMSG=(r.j&&r.j.error)||"No se pudo guardar la decisión.";pvRe()}
 function pvqHtml(){if(!PVK)return '<div class="ecard pvsec"><p class="cgpaso">Comparación de costos</p><p class="sub">Cargando…</p></div>';
  if(PVK.error)return '<div class="ecard pvsec"><p class="cgpaso">Comparación de costos</p><p class="sub">'+esc(PVK.error)+'</p></div>';
  const q=PVK,fs=(q.filas||[]).filter(x=>PVKTODOS||x.rev),N=v=>Number(v);
  const ly=typeof YO!=="undefined"&&YO&&YO.perfil==="absoluta";
- const dec=x=>{const g=x.ing;if(!x.rev||!g||!ly)return x.dejado?'<span class="sub">Dejado como estaba</span>':'';
-  const up=x.res_ing==="Mayor";return '<span class="opc"><button type="button"'+(PVKBUSY?" disabled":"")+' onclick="pvqPedir('+Number(x.id)+','+Number(g.item)+',&quot;aplicar&quot;)">'+(up?"Aumentar":"Bajar")+'</button><button type="button"'+(PVKBUSY?" disabled":"")+' onclick="pvqPedir('+Number(x.id)+','+Number(g.item)+',&quot;dejar&quot;)">No hacer nada</button></span>'};
- const conf=x=>{const c=PVKCONF,g=x.ing;if(!c||c.id!==x.id||!g)return '';
-  let t;if(c.acc==="aplicar"){t='¿Cambiar el Costo-01 (sin impuestos ni descuentos) a '+pesos(N(g.c01))+' y recalcular? El Neto final pasa de '+(x.neto==null?"sin costo":pesos(N(x.neto)))+' a '+pesos(N(g.pred))+'.';
-   if(N(g.pd1)!==N(g.d1)||N(g.pd2)!==N(g.d2))t+=' Ojo: el comprobante tiene Desc-01 '+N(g.d1)+' %'+(N(g.d2)?' y Desc-02 '+N(g.d2)+' %':'')+', y el producto hoy tiene '+N(g.pd1)+' %'+(N(g.pd2)?' y '+N(g.pd2)+' %':'')+'. El descuento del comprobante también pasa al producto.'}
-  else t='¿Dejar el costo como está? Sale de la lista hasta que llegue otro comprobante.';
+ const NOM={neto:"Neto final",ingreso:"Ingreso",web:"Web"};
+ const dec=x=>{if(x.hijo&&x.rev)return '<span class="sub">Fraccionado: su costo sigue al producto padre</span>';
+  const src=x.nuevo,g=x.ing,w=x.web;if(!x.rev||!ly||(src==="ingreso"&&!g)||(src==="web"&&!(w&&w.calc)))return x.dejado?'<span class="sub">Dejado como estaba</span>':'';
+  const it=src==="ingreso"?Number(g.item):0,up=x.res_nuevo==="Mayor",a='pvqPedir('+Number(x.id)+','+it+',&quot;';
+  return '<span class="opc"><button type="button"'+(PVKBUSY?" disabled":"")+' onclick="'+a+'aplicar&quot;,&quot;'+src+'&quot;)">'+(up?"Aumentar":"Bajar")+'</button><button type="button"'+(PVKBUSY?" disabled":"")+' onclick="'+a+'dejar&quot;,&quot;'+src+'&quot;)">No hacer nada</button></span><div class="sub">Según '+NOM[src]+'</div>'};
+ const conf=x=>{const c=PVKCONF;if(!c||c.id!==x.id)return '';let t;
+  if(c.src==="web"){const w=x.web;if(!w)return '';
+   t=c.acc==="aplicar"?'¿Cambiar el Costo-01 (sin impuestos ni descuentos) a '+pesos(N(w.c01))+', que es el precio de la web sin IVA, y recalcular? El Neto final pasa de '+(x.neto==null?"sin costo":pesos(N(x.neto)))+' a '+pesos(N(w.fin))+'. Los descuentos del producto quedan como están ('+N(w.pd1)+' %'+(N(w.pd2)?' y '+N(w.pd2)+' %':'')+').':'¿Dejar el costo como está? Sale de la lista hasta que se vuelva a leer la web.'}
+  else{const g=x.ing;if(!g)return '';
+   if(c.acc==="aplicar"){t='¿Cambiar el Costo-01 (sin impuestos ni descuentos) a '+pesos(N(g.c01))+' y recalcular? El Neto final pasa de '+(x.neto==null?"sin costo":pesos(N(x.neto)))+' a '+pesos(N(g.pred))+'.';
+    if(N(g.pd1)!==N(g.d1)||N(g.pd2)!==N(g.d2))t+=' Ojo: el comprobante tiene Desc-01 '+N(g.d1)+' %'+(N(g.d2)?' y Desc-02 '+N(g.d2)+' %':'')+', y el producto hoy tiene '+N(g.pd1)+' %'+(N(g.pd2)?' y '+N(g.pd2)+' %':'')+'. El descuento del comprobante también pasa al producto.'}
+   else t='¿Dejar el costo como está? Sale de la lista hasta que llegue otro comprobante.'}
   return '<tr><td colspan="7"><div class="pvqconf"><b>'+t+'</b> <span class="opc"><button type="button" class="sel"'+(PVKBUSY?" disabled":"")+' onclick="pvqConfirmar()">'+(c.acc==="aplicar"?"Sí, cambiar":"Sí, dejar")+'</button><button type="button"'+(PVKBUSY?" disabled":"")+' onclick="pvqCancelar()">Cancelar</button></span></div></td></tr>'};
- const fila=x=>{const g=x.ing,nv=x.nuevo==="ingreso"?"Ingreso":"Neto final";
+ const ren=(nom,k)=>'<tr><td><b>'+nom+'</b></td>'+(k?[pesos(N(k.c01)),N(k.d1)+" %",pesos(N(k.d1s)),pesos(N(k.c02)),N(k.d2)+" %",pesos(N(k.d2s)),pesos(N(k.c03)),N(k.ivap)+" %",pesos(N(k.ivas)),N(k.piibbp)+" %",pesos(N(k.piibbs)),N(k.pivap)+" %",pesos(N(k.pivas)),'<b>'+pesos(N(k.fin))+'</b>'].map(v=>'<td class="n">'+v+'</td>').join(""):'<td colspan="14" class="sub">Sin datos</td>')+'</tr>';
+ const fila=x=>{const g=x.ing,w=x.web,nv=NOM[x.nuevo]||"Neto final",hay=x.sis||g||(w&&w.calc);
   let h='<tr><td>'+dec(x)+'</td><td>'+esc(x.n)+(x.rev?'<div class="sub"><b>Para revisar</b></div>':'')+'</td>'+
    '<td class="n">'+(x.neto==null?"Sin costo":pesos(N(x.neto)))+'<div class="sub">'+pvqF(x.neto_f)+'</div></td>'+
    '<td class="n">'+(g?pesos(N(g.fin))+'<div class="sub">'+pvqF(g.f)+'</div>':'Sin comprobante')+'</td>'+
    '<td>'+(x.res_ing?'<b>'+esc(x.res_ing)+'</b>':'—')+'<div class="sub">Manda: '+nv+'</div></td>'+
-   '<td class="sub">Sin leer todavía</td>'+
-   '<td>'+(g?'<button type="button" onclick="pvqVer('+Number(x.id)+')">'+(PVKVER[x.id]?"Ocultar cálculo":"Ver cálculo")+'</button>':'')+'</td></tr>'+conf(x);
-  if(g&&PVKVER[x.id])h+='<tr><td colspan="7"><div class="pvqcalc"><table><thead><tr><th>Costo-01</th><th>Desc-01 %</th><th>Desc-01 $</th><th>Costo-02</th><th>Desc-02 %</th><th>Desc-02 $</th><th>Costo-03</th><th>IVA %</th><th>IVA $</th><th>PIIBB %</th><th>PIIBB $</th><th>PIVA %</th><th>PIVA $</th><th>Final</th></tr></thead><tbody><tr>'+
-   [pesos(N(g.c01)),N(g.d1)+" %",pesos(N(g.d1s)),pesos(N(g.c02)),N(g.d2)+" %",pesos(N(g.d2s)),pesos(N(g.c03)),N(g.ivap)+" %",pesos(N(g.ivas)),N(g.piibbp)+" %",pesos(N(g.piibbs)),N(g.pivap)+" %",pesos(N(g.pivas)),'<b>'+pesos(N(g.fin))+'</b>'].map(v=>'<td class="n">'+v+'</td>').join("")+
-   '</tr></tbody></table><p class="sub">Del comprobante '+esc(g.comp||"")+(N(g.d3)>0?' · también tiene Desc-03 de '+N(g.d3)+' % (incluido en Costo-03)':'')+'.</p></div></td></tr>';
+   '<td>'+(w=>!w?'<span class="sub">Sin leer todavía</span>':(w.p==null?'<b>No encontrado</b>':'<b>'+esc(w.res)+(w.res==="Mayor"?" · para confirmar":w.res==="Menor"?" · para revisar":"")+'</b><div>'+pesos(N(w.fin))+'</div><div class="sub">Web '+pesos(N(w.p))+' · '+pvqF(w.f)+'</div>')+(w.nom?'<div class="sub">'+esc(w.nom)+'</div>':'')+(w.nota?'<div class="sub">'+esc(w.nota)+'</div>':''))(w)+'</td>'+
+   '<td>'+(hay?'<button type="button" onclick="pvqVer('+Number(x.id)+')">'+(PVKVER[x.id]?"Ocultar cálculo":"Ver cálculo")+'</button>':'')+'</td></tr>'+conf(x);
+  if(hay&&PVKVER[x.id])h+='<tr><td colspan="7"><div class="pvqcalc"><table><thead><tr><th>Renglón</th><th>Costo-01</th><th>Desc-01 %</th><th>Desc-01 $</th><th>Costo-02</th><th>Desc-02 %</th><th>Desc-02 $</th><th>Costo-03</th><th>IVA %</th><th>IVA $</th><th>PIIBB %</th><th>PIIBB $</th><th>PIVA %</th><th>PIVA $</th><th>Final</th></tr></thead><tbody>'+
+   ren("Neto final",x.sis)+ren("Ingreso",g)+ren("Web",w&&w.calc)+
+   '</tbody></table><p class="sub">Neto final: lo que da hoy el Costo-01 del sistema con los descuentos e impuestos del producto'+(x.sis&&x.neto!=null&&Math.abs(N(x.sis.fin)-N(x.neto))>=0.01?' (el guardado es '+pesos(N(x.neto))+')':'')+'.'+(g?' Ingreso: del comprobante '+esc(g.comp||"")+(N(g.d3)>0?', también tiene Desc-03 de '+N(g.d3)+' % (incluido en Costo-03)':'')+'.':'')+(w&&w.calc?' Web: el Costo-01 es el precio de la web ('+pesos(N(w.p))+') sin IVA, con los descuentos del producto.':'')+'</p></div></td></tr>';
   return h};
  return '<div class="ecard pvsec"><div class="pvcab"><p class="cgpaso">Comparación de costos ('+N(q.revision)+' para revisar)</p><button type="button" onclick="pvqTodos()">'+(PVKTODOS?"Ver solo los para revisar":"Ver todos ("+N(q.total)+")")+'</button></div>'+
   '<p class="sub">Cada producto compara su Neto final con el Ingreso (último comprobante) y la Web o Lista, pasados por la tabla de comparaciones hasta el costo final. Manda la fecha más nueva; si es Mayor o Menor queda para revisar.</p>'+
-  '<p class="sub">'+N(q.total)+' productos: '+N(q.revision)+' para revisar · '+N(q.igual)+' iguales · '+N(q.neto_mas_nuevo)+' con el Neto final más nuevo · '+N(q.sin_ingreso)+' sin comprobante de ingreso'+(N(q.dejados)?' · '+N(q.dejados)+' dejados como estaban':'')+(N(q.sin_neto)?' · '+N(q.sin_neto)+' sin Neto final':'')+'. Aumentar o Bajar cambia el Costo-01 y recalcula el Neto final con los descuentos del comprobante y los impuestos del producto.</p>'+(PVKMSG?'<p><b>'+esc(PVKMSG)+'</b></p>':'')+
+  '<p class="sub">'+N(q.total)+' productos: '+N(q.revision)+' para revisar · '+N(q.igual)+' iguales · '+N(q.neto_mas_nuevo)+' con el Neto final más nuevo · '+N(q.sin_ingreso)+' sin comprobante de ingreso'+(N(q.web_nf)?' · '+N(q.web_nf)+' no encontrados en la web':'')+(N(q.dejados)?' · '+N(q.dejados)+' dejados como estaban':'')+(N(q.sin_neto)?' · '+N(q.sin_neto)+' sin Neto final':'')+'. Aumentar o Bajar cambia el Costo-01 y recalcula el Neto final con los descuentos del comprobante y los impuestos del producto.</p>'+(PVKMSG?'<p><b>'+esc(PVKMSG)+'</b></p>':'')+
   (fs.length?'<div class="pvqwrap"><table><thead><tr><th>Decidir</th><th>Producto</th><th class="n">Neto final</th><th class="n">Ingreso</th><th>Resultado</th><th>Web / Lista</th><th></th></tr></thead><tbody>'+fs.map(fila).join("")+'</tbody></table></div>':'<p class="sub">No hay productos para revisar.</p>')+'</div>'}
 async function pvcCargar(){const id=PVID;const r=await adm("prov_costo_estado",{id:id});if(PVID!==id)return;PVC=r.ok&&r.j?r.j:{error:(r.j&&r.j.error)||"No se pudo leer la comparación."};if(vista==="proveedor")pvRe()}
 function pvcLista(j){const p=pvDe(PVID);if(p){p.cd=(j.difs||[]).length;p.ct=!!j.toca}}
