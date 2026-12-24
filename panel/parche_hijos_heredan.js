@@ -1,0 +1,10 @@
+const fs=require("fs");
+let live=fs.readFileSync(process.argv[2],"utf8");
+const i=live.indexOf("const APP_JS = "),j=live.indexOf(";\n",i);
+let js=JSON.parse(live.slice(i+15,j));
+const R=(a,b)=>{const n=js.split(a).length-1;if(n!==1)throw new Error("ancla "+n+": "+a.slice(0,80));js=js.replace(a,()=>b)};
+R(`(w2.p==null?"<b>No encontrado</b>":`,`(w2.p==null?"<b>"+(x.hijo?"Hereda del padre"+(x.padre?" (ID "+Number(x.padre)+")":""):"No encontrado")+"</b>":`);
+R(`w?"No encontrado":"Sin leer todav\\xEDa",w&&w.p!=null?w.c01:null)`,`w?(x.hijo?"Hereda del padre":"No encontrado"):"Sin leer todav\\xEDa",w&&w.p!=null?w.c01:null)`);
+R(`(N(q.web_nf)?" \\xB7 "+N(q.web_nf)+" no encontrados en la "+lw:"")`,`(N(q.web_nf)?" \\xB7 "+N(q.web_nf)+" no encontrados en la "+lw:"")+(N(q.hijos_heredan)?" \\xB7 "+N(q.hijos_heredan)+" hijos sin precio propio en la "+lw+": heredan del padre":"")`);
+new Function(js);
+fs.writeFileSync("/tmp/live_hereda.js",live.slice(0,i+15)+JSON.stringify(js)+live.slice(j));fs.writeFileSync("/tmp/app_hereda.js",js);console.log("ok");
