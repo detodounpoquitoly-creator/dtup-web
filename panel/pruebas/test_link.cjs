@@ -1,0 +1,10 @@
+const fs=require("fs");const js=fs.readFileSync(process.argv[2],"utf8");const a=js.indexOf("async function pvLinkGuardar"),b=js.indexOf("function pvTxt(");
+var PVE={f:{lista_link:null}},PVBUSY=!1,PVID=5,PVMSG="",vista="proveedor",llam=[],resp=true,preg=[],P={n:"Alisan",f:{}};
+const pvDe=()=>P,pvRe=()=>{},ccConfirma=async t=>{preg.push(t);return resp},adm=async(r,body)=>{llam.push([r,body]);return{ok:true,j:Object.assign({},body.f,{modificado_por:"Ly"})}};
+eval(js.slice(a,b));
+(async()=>{const r={};
+ await pvLinkGuardar("lista_link",{value:"hola"});r.valida=llam.length===0&&PVMSG.includes("https://");
+ resp=false;await pvLinkGuardar("lista_link",{value:"https://drive.google.com/x"});r.no_confirma=llam.length===0;
+ resp=true;await pvLinkGuardar("lista_link",{value:" https://drive.google.com/x "});r.guarda=llam.length===1&&llam[0][0]==="prov_ficha"&&llam[0][1].id===5&&llam[0][1].f.lista_link==="https://drive.google.com/x"&&Object.keys(llam[0][1].f).length===1&&PVE.f.lista_link==="https://drive.google.com/x"&&P.f.lista_link==="https://drive.google.com/x"&&PVMSG==="Link de la lista guardado."&&preg.at(-1).includes("Alisan");
+ r.input=js.includes('onchange="pvLinkGuardar(&quot;lista_link&quot;,this)"')&&js.includes('onchange="pvLinkGuardar(&quot;web_link&quot;,this)"');
+ console.log(r);console.log(Object.values(r).every(Boolean)?"TODO OK":"FALLA")})();
