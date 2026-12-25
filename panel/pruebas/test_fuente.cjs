@@ -1,7 +1,7 @@
 const fs=require("fs");const js=fs.readFileSync(process.argv[2],"utf8");const live=fs.readFileSync(process.argv[3],"utf8");
 const cut=(a,b)=>{const x=js.indexOf(a),y=js.indexOf(b,x+1);if(x<0||y<0)throw new Error("no "+a);return js.slice(x,y)};
 var PVE={f:{costo_fuente:null,lista_on:false,web_on:false}},PVBUSY=!1,PVID=7,PVMSG="",vista="proveedor",llam=[],resp=true,preg=[],P={n:"Prueba",f:{}},re=0,pre=0,qc=0;
-const rx=new RegExp(live.match(/every\(\(\[k, v\]\) => \/(.+?)\/\.test\(k\)/)[1]);
+const mm=live.match(/every\(\(\[k, v\]\) => \/(.+?)\/\.test\(k\)/)||live.match(/\|\| \(\/(.+?)\/\.test\(k\)/);const rx=new RegExp(mm[1]);
 const pvDe=()=>P,pvRe=()=>{re++},pvpRe=()=>{pre++},pvqCargar=()=>{qc++},ccConfirma=async t=>{preg.push(t);return resp},
 adm=async(r,body)=>{llam.push([r,body]);const ok=Object.keys(body.f).every(k=>rx.test(k));return ok?{ok:true,j:Object.assign({},P.f,body.f)}:{ok:false,j:{error:"rechazado"}}};
 eval(cut("async function pvFichaParcial(","function pvDato(")+cut("async function pvFuente(","function pvFuenteHtml("));

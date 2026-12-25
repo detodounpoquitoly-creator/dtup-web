@@ -1,0 +1,1 @@
+-- 25/12: panel_ficha_varios_links_lista (columna lista_links jsonb + validación en panel_proveedor_ficha_guardar) y panel_ficha_links_trim.
