@@ -196,6 +196,7 @@ export const CATALOGOS: Record<Tabla, ColumnaDef[]> = {
     { key: "vista_lista", label: "Lista (vista nueva)" },
     { key: "vista_proveedor", label: "Proveedor (vista nueva)" },
     { key: "vista_comprobantes", label: "Comprobantes (vista nueva)" },
+    { key: "control", label: "Control costos y precios" },
   ],
 };
 

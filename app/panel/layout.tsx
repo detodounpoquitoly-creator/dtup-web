@@ -5,6 +5,7 @@ import { usuarioActual } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SECCIONES } from "@/lib/secciones";
 import { puede } from "@/lib/permisos";
+import { puedeControl } from "@/lib/modos-panel";
 import { waInvitar } from "@/lib/whatsapp";
 import ThemeToggle from "@/components/theme-toggle";
 import LowStockAlert from "@/components/panel/LowStockAlert";
@@ -39,6 +40,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     { key: "ayuda", href: "/panel/ayuda", label: "Ayuda", icon: HelpCircle, show: true },
     { key: "vista_proveedor", href: "/panel/vistas/proveedor", label: "Proveedor (vista nueva)", icon: Building2, show: admin },
     { key: "vista_comprobantes", href: "/panel/vistas/comprobantes", label: "Comprobantes (vista nueva)", icon: FileText, show: admin },
+    { key: "control", href: "/panel/control", label: "Control costos y precios", icon: Receipt, show: puedeControl(rol) },
   ];
   // Ly: el menú se arma en el Laboratorio (mismo mecanismo que las grillas).
   const { data: cfgMenu } = await supabaseAdmin().from("configuracion").select("valor").eq("clave", "vistas_columnas_panel").maybeSingle();
