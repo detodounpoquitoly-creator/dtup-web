@@ -1,0 +1,2 @@
+-- Migración aplicada 25/12 en Supabase (panel_proveedor_nuevo_y_borrar): panel_proveedor_nuevo, panel_proveedor_borrar_info, panel_proveedor_borrar.
+-- Borrar = estado BORRADO (no se borra de la base). Solo perfil absoluta.
