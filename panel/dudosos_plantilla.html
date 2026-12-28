@@ -41,9 +41,8 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:64px;padding:8px;bord
 #aviso{font-size:14px;color:var(--mut);margin:6px 0}
 </style></head><body><main>
 <h1>Productos dudosos de las webs</h1>
-<p class="sub">Webs leídas el 25/12/2026: Garra, Líder, Erre, Reino y Salas. En estos productos no pude asegurar cuál artículo de la web es el tuyo. Tocá el que corresponde, o "No está en la web". En cada producto, también en los no encontrados, hay un espacio para escribir qué hago. Cada elección pide confirmación y queda guardada. No se toca ningún costo: con tus elecciones cargo el renglón Web en la Comparación de costos.</p>
-<p class="sub">Precio que se muestra: lo que pagás según la web (con IVA cuando la web lo incluye). Cuando termines, avisame en el chat.</p>
-<p id="aviso">Cargando lo que ya elegiste…</p>
+<p class="sub">Webs leídas el 25/12/2026: Garra, Líder, Erre, Reino y Salas. Tus elecciones de los dudosos ya están cargadas en la Comparación de costos (renglón Web); no se tocó ningún costo.</p>
+<p class="sub">Arriba están los que no encontré en la web, por proveedor. En cada uno escribí dónde está y tocá "Guardar lo escrito", o tocá "Sin stock en el proveedor". Todo pide confirmación y, al guardarse, baja solo a "Ya definidos". Cuando termines, avisame en el chat.</p>
 <div class="res" id="res"></div>
 <div id="lista"></div>
 </main>
@@ -55,39 +54,45 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n==null?'sin costo':'$ '+Number(n).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
 let el={};let ac={};let db=null;let pend=null;
-const accHtml=(id)=>{const a=ac[id];return `<div class="acc"><label for="t${id}">Qué hago (lo escribís vos)</label><textarea id="t${id}" data-t="${id}">${a?esc(a.texto):''}</textarea><button class="g" data-g="${id}">Guardar lo escrito</button>${a&&a.texto?`<span class="ya">Guardado ${esc(a.at||'')}</span>`:''}</div>`};
+const accHtml=(id,nf)=>{const a=ac[id];return `<div class="acc"><label for="t${id}">${nf?'Dónde está (o qué hago)':'Qué hago (lo escribís vos)'}</label><textarea id="t${id}" data-t="${id}">${a?esc(a.texto):''}</textarea><button class="g" data-g="${id}">Guardar lo escrito</button>${nf?`<button class="g" data-ss="${id}">Sin stock en el proveedor</button>`:''}${a&&a.texto?`<span class="ya">Guardado ${esc(a.at||'')}</span>`:''}</div>`};
 function draw(){
   const open=[...document.querySelectorAll('details[open]')].map(x=>x.dataset.pv);
   const draft={};document.querySelectorAll('textarea[data-t]').forEach(x=>{const a=ac[x.dataset.t];if(x.value!==(a?a.texto:''))draft[x.dataset.t]=x.value});
   window.__open=open;window.__draft=draft;
-  const def=id=>!!(el[id]||(ac[id]&&String(ac[id].texto||'').trim()));
-  const tot=DATA.dudosos.length, hechos=DATA.dudosos.filter(d=>el[d.id]).length;
-  const nwTodos=DATA.orden.flatMap(pv=>DATA.noweb[pv]||[]);
-  const dDef=DATA.dudosos.filter(d=>def(d.id)), nDef=nwTodos.filter(x=>def(x.id));
-  $('res').innerHTML=`<span>Faltan definir: ${tot-dDef.length} dudosos · ${nwTodos.length-nDef.length} no encontrados</span><span>Ya definidos: ${dDef.length+nDef.length}</span>`;
+  const tx=id=>!!(ac[id]&&String(ac[id].texto||'').trim());
+  const WEB={13:'distribuidoraerre.com.ar',14:'reinodm.com.ar',25:'svdistribuciones.com.ar',32:'garra.com.ar',48:'amlidersrl.com.ar'};
+  const noE=d=>el[d.id]&&el[d.id].op===-1;
+  const nfDe=pv=>DATA.dudosos.filter(d=>d.pv===pv&&noE(d)).map(d=>({id:d.id,n:d.n,du:1})).concat(DATA.noweb[pv]||[]);
+  const nfTodos=DATA.orden.flatMap(nfDe), nfPend=nfTodos.filter(x=>!tx(x.id));
+  const dPend=DATA.dudosos.filter(d=>!el[d.id]&&!tx(d.id)), dCarg=DATA.dudosos.filter(d=>el[d.id]&&el[d.id].op!==-1);
+  $('res').innerHTML=`<span>No encontrados sin definir: ${nfPend.length}</span><span>Dudosos sin elegir: ${dPend.length}</span><span>Ya definidos: ${DATA.dudosos.filter(d=>el[d.id]&&el[d.id].op!==-1||(!el[d.id]&&tx(d.id))).length+nfTodos.length-nfPend.length}</span>`;
   const card=d=>{const e=el[d.id];
       return `<div class="card${e?' ok':''}"><div class="top"><span class="nom">${esc(d.n)}</span><span class="cost">ID ${d.id} · costo hoy ${fmt(d.c)}</span></div>${d.nota?`<p class="nota">${esc(d.nota)}</p>`:''}
       <div class="ops">${d.op.map((o,i)=>`<button data-id="${d.id}" data-i="${i}" class="${e&&e.op===i?'sel':''}">${esc(o.w)} — ${fmt(o.p)}${o.t?`<small>${esc(o.t)}</small>`:''}</button>`).join('')}
       <button data-id="${d.id}" data-i="-1" class="${e&&e.op===-1?'sel':''}">No está en la web</button></div>
-      ${e?`<div class="est">Guardado: ${e.op===-1?'no está en la web':esc(d.op[e.op].w)}</div>`:''}${accHtml(d.id)}</div>`};
-  const nwCard=x=>`<div class="nw"><div class="top"><span class="nom">${esc(x.n)}</span><span class="cost">ID ${x.id}</span></div>${accHtml(x.id)}</div>`;
+      ${e?`<div class="est">Guardado: ${e.op===-1?'no está en la web':esc(d.op[e.op].w)}${e.op!==-1?' · cargado en la Comparación de costos':''}</div>`:''}${accHtml(d.id)}</div>`};
+  const nfCard=(x,pv)=>`<div class="nw"><div class="top"><span class="nom">${esc(x.n)}</span><span class="cost">ID ${x.id}</span></div><p class="nota">Busqué «${esc(x.n)}» en ${WEB[pv]||'la web del proveedor'}${x.du?' · lo marcaste "No está en la web"':''}</p>${accHtml(x.id,1)}</div>`;
   const isOpen=k=>(window.__open||[]).includes(String(k));
   const arriba=DATA.orden.map(pv=>{
-    const ds=DATA.dudosos.filter(d=>d.pv===pv&&!def(d.id)), nw=(DATA.noweb[pv]||[]).filter(x=>!def(x.id));
-    if(!ds.length&&!nw.length)return '';
-    return `<h2>${esc(DATA.prov[pv])}</h2><p class="sub">${ds.length} dudosos · ${nw.length} que no encontré en la web</p>`+ds.map(card).join('')+
-    (nw.length?`<details data-pv="${pv}"${isOpen(pv)?' open':''}><summary>No los encontré en la web de ${esc(DATA.prov[pv])} (${nw.length})</summary>${nw.map(nwCard).join('')}</details>`:'');
+    const nf=nfDe(pv).filter(x=>!tx(x.id)), ds=DATA.dudosos.filter(d=>d.pv===pv&&!el[d.id]&&!tx(d.id));
+    if(!nf.length&&!ds.length)return '';
+    return `<h2>${esc(DATA.prov[pv])}</h2><p class="sub">${nf.length} que no encontré${ds.length?` · ${ds.length} dudosos sin elegir`:''}</p>`+ds.map(card).join('')+nf.map(x=>nfCard(x,pv)).join('');
   }).join('')||'<p class="sub">No queda nada por definir.</p>';
   const abajo=DATA.orden.map(pv=>{
-    const ds=DATA.dudosos.filter(d=>d.pv===pv&&def(d.id)), nw=(DATA.noweb[pv]||[]).filter(x=>def(x.id));
-    if(!ds.length&&!nw.length)return '';
-    return `<h3>${esc(DATA.prov[pv])} (${ds.length+nw.length})</h3>`+ds.map(card).join('')+nw.map(nwCard).join('');
+    const ds=DATA.dudosos.filter(d=>d.pv===pv&&(el[d.id]&&el[d.id].op!==-1||(!el[d.id]&&tx(d.id)))), nf=nfDe(pv).filter(x=>tx(x.id));
+    if(!ds.length&&!nf.length)return '';
+    return `<h3>${esc(DATA.prov[pv])} (${ds.length+nf.length})</h3>`+ds.map(card).join('')+nf.map(x=>nfCard(x,pv)).join('');
   }).join('');
-  $('lista').innerHTML=arriba+(dDef.length+nDef.length?`<details data-pv="def"${isOpen('def')?' open':''} style="margin-top:28px"><summary>Ya definidos por vos (${dDef.length+nDef.length}) · siguen guardados, se pueden cambiar</summary>${abajo}</details>`:'');
+  const nAbajo=DATA.dudosos.filter(d=>el[d.id]&&el[d.id].op!==-1||(!el[d.id]&&tx(d.id))).length+nfTodos.length-nfPend.length;
+  $('lista').innerHTML=arriba+(nAbajo?`<details data-pv="def"${isOpen('def')?' open':''} style="margin-top:28px"><summary>Ya definidos por vos (${nAbajo}) · siguen guardados, se pueden cambiar</summary>${abajo}</details>`:'');
   for(const [k,v] of Object.entries(window.__draft||{})){const x=$('t'+k);if(x)x.value=v;}
 }
 const nomDe=id=>{const d=DATA.dudosos.find(x=>x.id===id);if(d)return [d.n,d.pv];for(const pv of DATA.orden){const x=(DATA.noweb[pv]||[]).find(y=>y.id===id);if(x)return [x.n,pv];}return ['',0];};
 $('lista').addEventListener('click',ev=>{
+  const ss=ev.target.closest('button[data-ss]');
+  if(ss){if(!db){$('aviso').textContent='No se puede guardar desde acá: abrí la página con tu cuenta de Claude.';return;}
+    const id=+ss.dataset.ss;const [n,pv]=nomDe(id);const txt='Sin stock en el proveedor';
+    pend={acc:true,id,txt,n,pv};$('msg').textContent=`¿Guardar para "${n}": ${txt}?`;$('dlg').classList.add('on');$('si').focus();return;}
   const g=ev.target.closest('button[data-g]');
   if(g){if(!db){$('aviso').textContent='No se puede guardar desde acá: abrí la página con tu cuenta de Claude.';return;}
     const id=+g.dataset.g;const txt=$('t'+id).value.trim();const [n,pv]=nomDe(id);
