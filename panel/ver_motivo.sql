@@ -1,0 +1,5 @@
+-- 28/12/2026 · Ly: al mandar a Ver, cargar por qué; en la pestaña Ver se ve motivo, quién y fecha.
+-- Migración aplicada: panel_ver_motivo
+-- panel_producto_ver.motivo (text, opcional, 300 máx). panel_ver_poner(p_id, p_on, p_motivo default '').
+-- panel_ver_lista devuelve motivo. Permiso igual que antes (stock o Ly). Pantalla: cartel con motivo al prender
+-- y cartel "¿Apagar Ver de X?" en la pestaña Ver. Vivo dtup-panel 22d721f2 -> bc8e01c4.
