@@ -1,0 +1,7 @@
+-- 28/12/2026 · Ly: "Que sí pueda" (Administrador crea producto nuevo al cargar un comprobante)
+-- Migración aplicada: panel_crear_producto_desde_comprobante_admin
+-- 1) guardia_campos_productos: en INSERT, si no tiene 'productos.datos', deja pasar solo cuando
+--    dtup.crear_desde_comprobante = '1' (lo prende únicamente panel_crear_producto). Resto igual.
+-- 2) panel_crear_producto: prende la marca justo antes del insert y la apaga después.
+-- No se cambió ningún permiso. Editar nombre/código después sigue bloqueado para Administrador.
+-- Pruebas (rollback, sin productos): creó 2124 y 2126; insert directo bloqueado; edición bloqueada.

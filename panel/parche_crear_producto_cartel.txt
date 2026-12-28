@@ -1,0 +1,1 @@
+const pb=CC.prodBus;if(!await ccConfirma(\"Vas a CREAR el producto \"+n+\" (\"+k.cat.charAt(0)+k.cat.slice(1).toLowerCase()+\") y vincularlo a este rengl\\xF3n. \\xBFEs a prop\\xF3sito o fue sin querer?\",\"S\\xED, crear\")){CC&&(CC.prodBus=pb),ccProdPintar();return}if(!CC)return;CC.prodBus=pb;
