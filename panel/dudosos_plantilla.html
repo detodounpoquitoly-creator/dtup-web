@@ -60,7 +60,8 @@ const STKF='28/12 18:20';
 const stkHtml=id=>{const k=STK[id];if(!k)return '';const O={INGRESO:'ingreso de un comprobante',CONTEO_REAL:'conteo',ALTA_PRODUCTO:'alta del producto'};
   const cu=k.f?(k.o==='CONTEO_REAL'&&Number(k.c)===0?`contado en 0 el ${k.f}`:`cargado el ${k.f} por ${O[k.o]||k.o} (+${Number(k.c).toLocaleString('es-AR')})`):'sin registro de cuándo se cargó';
   return `<p class="stk"><b>Stock hoy: ${Number(k.s).toLocaleString('es-AR')}</b> · ${cu} <small>(leído ${STKF})</small></p>`};
-const accHtml=(id,nf)=>{const a=ac[id];return `<div class="acc"><label for="t${id}">${nf?'Dónde está (o qué hago)':'Qué hago (lo escribís vos)'}</label><textarea id="t${id}" data-t="${id}">${a?esc(a.texto):''}</textarea><button class="g" data-g="${id}">Guardar lo escrito</button>${nf?`<button class="g" data-ss="${id}">Sin stock en el proveedor</button>`:''}${a&&a.texto?`<span class="ya">Guardado ${esc(a.at||'')}</span>`:''}</div>`};
+const RECUP=__RECUP__;
+const accHtml=(id,nf)=>{const a=ac[id];const pre=(!a||!String(a.texto||'').trim())&&nf?RECUP[id]:'';return `<div class="acc"><label for="t${id}">${nf?'Dónde está (o qué hago)':'Qué hago (lo escribís vos)'}</label>${pre?`<p class="nota">Recuperado de la prueba del tablero (18 al 23/12). Revisalo y tocá Guardar si sirve.</p>`:''}<textarea id="t${id}" data-t="${id}">${a&&a.texto?esc(a.texto):(pre?esc('Recuperado: '+pre):'')}</textarea><button class="g" data-g="${id}">Guardar lo escrito</button>${nf?`<button class="g" data-ss="${id}">Sin stock en el proveedor</button>`:''}${a&&a.texto?`<span class="ya">Guardado ${esc(a.at||'')}</span>`:''}</div>`};
 function draw(){
   const open=[...document.querySelectorAll('details[open]')].map(x=>x.dataset.pv);
   const draft={};document.querySelectorAll('textarea[data-t]').forEach(x=>{const a=ac[x.dataset.t];if(x.value!==(a?a.texto:''))draft[x.dataset.t]=x.value});
