@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dudosos de las webs</title>
+<meta name="claude:search" content="Lista de productos cuyo precio en la web del proveedor no se pudo emparejar con seguridad. Para cada producto se elige con un botón cuál artículo de la web es, o que no está, y la elección queda guardada. Estilo minimalista en blanco, gris y negro.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#eee);--mut:light-dark(#666,#aaa);--line:light-dark(#ddd,#333);--soft:light-dark(#f3f3f3,#1c1c1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:34px;line-height:1.1;margin:8px 0 6px}
+h2{font-size:22px;margin:34px 0 10px;padding-top:14px;border-top:2px solid var(--ink)}
+.sub{color:var(--mut);margin:0 0 14px}
+.res{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.res span{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+.card.ok{border-color:var(--ink)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}
+.nom{font-weight:700}
+.cost{color:var(--mut);font-size:14px}
+.nota{font-size:14px;color:var(--mut);margin:4px 0 0}
+.ops{display:grid;gap:8px;margin-top:10px}
+button{font:inherit;font-size:15px;text-align:start;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button small{display:block;opacity:.75;font-size:13px}
+.est{font-size:14px;margin-top:8px;font-weight:600}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details ul{margin:6px 0 0;padding-inline-start:20px;color:var(--mut);font-size:15px}
+.acc{margin-top:10px;display:grid;gap:6px}
+.acc label{font-size:14px;font-weight:600}
+textarea{font:inherit;font-size:16px;width:100%;min-height:64px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.acc .g{justify-self:start;text-align:center}
+.acc .ya{font-size:13px;color:var(--mut)}
+.nw{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+#dlg.on{display:flex}
+#box{background:var(--bg);color:var(--ink);border-radius:12px;padding:18px;max-width:460px;width:100%;border:1px solid var(--line)}
+#box p{margin:0 0 14px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1;text-align:center}
+#aviso{font-size:14px;color:var(--mut);margin:6px 0}
+</style></head><body><main>
+<h1>Productos dudosos de las webs</h1>
+<p class="sub">Webs leídas el 25/12/2026: Garra, Líder, Erre, Reino y Salas. En estos productos no pude asegurar cuál artículo de la web es el tuyo. Tocá el que corresponde, o "No está en la web". En cada producto, también en los no encontrados, hay un espacio para escribir qué hago. Cada elección pide confirmación y queda guardada. No se toca ningún costo: con tus elecciones cargo el renglón Web en la Comparación de costos.</p>
+<p class="sub">Precio que se muestra: lo que pagás según la web (con IVA cuando la web lo incluye). Cuando termines, avisame en el chat.</p>
+<p id="aviso">Cargando lo que ya elegiste…</p>
+<div class="res" id="res"></div>
+<div id="lista"></div>
+</main>
+<div id="dlg" role="dialog" aria-modal="true"><div id="box"><p id="msg"></p><div class="row"><button id="no">Cancelar</button><button id="si" class="sel">Guardar</button></div></div></div>
+<script>
+const DATA=__DATA__;
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n==null?'sin costo':'$ '+Number(n).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+let el={};let ac={};let db=null;let pend=null;
+const accHtml=(id)=>{const a=ac[id];return `<div class="acc"><label for="t${id}">Qué hago (lo escribís vos)</label><textarea id="t${id}" data-t="${id}">${a?esc(a.texto):''}</textarea><button class="g" data-g="${id}">Guardar lo escrito</button>${a&&a.texto?`<span class="ya">Guardado ${esc(a.at||'')}</span>`:''}</div>`};
+function draw(){
+  const open=[...document.querySelectorAll('details[open]')].map(x=>x.dataset.pv);
+  const draft={};document.querySelectorAll('textarea[data-t]').forEach(x=>{const a=ac[x.dataset.t];if(x.value!==(a?a.texto:''))draft[x.dataset.t]=x.value});
+  window.__open=open;window.__draft=draft;
+  const def=id=>!!(el[id]||(ac[id]&&String(ac[id].texto||'').trim()));
+  const tot=DATA.dudosos.length, hechos=DATA.dudosos.filter(d=>el[d.id]).length;
+  const nwTodos=DATA.orden.flatMap(pv=>DATA.noweb[pv]||[]);
+  const dDef=DATA.dudosos.filter(d=>def(d.id)), nDef=nwTodos.filter(x=>def(x.id));
+  $('res').innerHTML=`<span>Faltan definir: ${tot-dDef.length} dudosos · ${nwTodos.length-nDef.length} no encontrados</span><span>Ya definidos: ${dDef.length+nDef.length}</span>`;
+  const card=d=>{const e=el[d.id];
+      return `<div class="card${e?' ok':''}"><div class="top"><span class="nom">${esc(d.n)}</span><span class="cost">ID ${d.id} · costo hoy ${fmt(d.c)}</span></div>${d.nota?`<p class="nota">${esc(d.nota)}</p>`:''}
+      <div class="ops">${d.op.map((o,i)=>`<button data-id="${d.id}" data-i="${i}" class="${e&&e.op===i?'sel':''}">${esc(o.w)} — ${fmt(o.p)}${o.t?`<small>${esc(o.t)}</small>`:''}</button>`).join('')}
+      <button data-id="${d.id}" data-i="-1" class="${e&&e.op===-1?'sel':''}">No está en la web</button></div>
+      ${e?`<div class="est">Guardado: ${e.op===-1?'no está en la web':esc(d.op[e.op].w)}</div>`:''}${accHtml(d.id)}</div>`};
+  const nwCard=x=>`<div class="nw"><div class="top"><span class="nom">${esc(x.n)}</span><span class="cost">ID ${x.id}</span></div>${accHtml(x.id)}</div>`;
+  const isOpen=k=>(window.__open||[]).includes(String(k));
+  const arriba=DATA.orden.map(pv=>{
+    const ds=DATA.dudosos.filter(d=>d.pv===pv&&!def(d.id)), nw=(DATA.noweb[pv]||[]).filter(x=>!def(x.id));
+    if(!ds.length&&!nw.length)return '';
+    return `<h2>${esc(DATA.prov[pv])}</h2><p class="sub">${ds.length} dudosos · ${nw.length} que no encontré en la web</p>`+ds.map(card).join('')+
+    (nw.length?`<details data-pv="${pv}"${isOpen(pv)?' open':''}><summary>No los encontré en la web de ${esc(DATA.prov[pv])} (${nw.length})</summary>${nw.map(nwCard).join('')}</details>`:'');
+  }).join('')||'<p class="sub">No queda nada por definir.</p>';
+  const abajo=DATA.orden.map(pv=>{
+    const ds=DATA.dudosos.filter(d=>d.pv===pv&&def(d.id)), nw=(DATA.noweb[pv]||[]).filter(x=>def(x.id));
+    if(!ds.length&&!nw.length)return '';
+    return `<h3>${esc(DATA.prov[pv])} (${ds.length+nw.length})</h3>`+ds.map(card).join('')+nw.map(nwCard).join('');
+  }).join('');
+  $('lista').innerHTML=arriba+(dDef.length+nDef.length?`<details data-pv="def"${isOpen('def')?' open':''} style="margin-top:28px"><summary>Ya definidos por vos (${dDef.length+nDef.length}) · siguen guardados, se pueden cambiar</summary>${abajo}</details>`:'');
+  for(const [k,v] of Object.entries(window.__draft||{})){const x=$('t'+k);if(x)x.value=v;}
+}
+const nomDe=id=>{const d=DATA.dudosos.find(x=>x.id===id);if(d)return [d.n,d.pv];for(const pv of DATA.orden){const x=(DATA.noweb[pv]||[]).find(y=>y.id===id);if(x)return [x.n,pv];}return ['',0];};
+$('lista').addEventListener('click',ev=>{
+  const g=ev.target.closest('button[data-g]');
+  if(g){if(!db){$('aviso').textContent='No se puede guardar desde acá: abrí la página con tu cuenta de Claude.';return;}
+    const id=+g.dataset.g;const txt=$('t'+id).value.trim();const [n,pv]=nomDe(id);
+    pend={acc:true,id,txt,n,pv};$('msg').textContent=txt?`¿Guardar para "${n}": ${txt}?`:`¿Borrar lo escrito en "${n}"?`;$('dlg').classList.add('on');$('si').focus();return;}
+  const b=ev.target.closest('button[data-id]');if(!b)return;
+  if(!db){$('aviso').textContent='No se puede guardar desde acá: abrí la página con tu cuenta de Claude.';return;}
+  const d=DATA.dudosos.find(x=>x.id===+b.dataset.id), i=+b.dataset.i;
+  pend={d,i};
+  $('msg').textContent=`¿Guardar para "${d.n}": ${i===-1?'no está en la web':d.op[i].w+' — '+fmt(d.op[i].p)}?`;
+  $('dlg').classList.add('on');$('si').focus();
+});
+$('no').onclick=()=>{pend=null;$('dlg').classList.remove('on')};
+$('si').onclick=async()=>{
+  if(!pend)return;
+  if(pend.acc){const {id,txt,n,pv}=pend;pend=null;$('dlg').classList.remove('on');
+    try{await db.doc('accion/'+id).set({id,pv,nombre:n,texto:txt,at:new Date().toLocaleString('es-AR')});$('aviso').textContent='Guardado.';}catch(e){$('aviso').textContent='No se pudo guardar. Probá de nuevo.';}
+    return;}
+  const {d,i}=pend;pend=null;$('dlg').classList.remove('on');
+  const o=i===-1?null:d.op[i];
+  try{await db.doc('eleccion/'+d.id).set({id:d.id,pv:d.pv,nombre:d.n,op:i,web:o?o.w:null,precio:o?o.p:null,at:new Date().toLocaleString('es-AR')});
+    $('aviso').textContent='Guardado.';}catch(e){$('aviso').textContent='No se pudo guardar. Probá de nuevo.';}
+};
+draw();
+const t=setTimeout(()=>{$('aviso').textContent='No pude leer lo guardado todavía.'},10000);
+window.claude?.use?.('db').then(x=>{db=x;if(!db){clearTimeout(t);$('aviso').textContent='Abrí la página con tu cuenta de Claude para poder guardar.';return;}
+  db.collection('accion').onSnapshot(s=>{ac={};s.docs.forEach(x=>{const v=x.data();ac[v.id]=v});draw();},()=>{});
+  db.collection('eleccion').onSnapshot(s=>{clearTimeout(t);el={};s.docs.forEach(x=>{const v=x.data();el[v.id]=v});$('aviso').textContent='';draw();},()=>{clearTimeout(t);$('aviso').textContent='No pude leer lo guardado.'});
+}).catch(()=>{clearTimeout(t);$('aviso').textContent='No se puede guardar desde acá.'});
+}
+</script></body></html>
