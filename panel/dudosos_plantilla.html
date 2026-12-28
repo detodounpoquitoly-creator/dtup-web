@@ -39,6 +39,7 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:64px;padding:8px;bord
 #box p{margin:0 0 14px}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1;text-align:center}
 #aviso{font-size:14px;color:var(--mut);margin:6px 0}
+.stk{margin:6px 0;font-size:14px}.stk small{color:var(--mut)}
 </style></head><body><main>
 <h1>Productos dudosos de las webs</h1>
 <p class="sub">Webs leídas el 25/12/2026: Garra, Líder, Erre, Reino y Salas. Tus elecciones de los dudosos ya están cargadas en la Comparación de costos (renglón Web); no se tocó ningún costo.</p>
@@ -54,6 +55,11 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n==null?'sin costo':'$ '+Number(n).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
 let el={};let ac={};let db=null;let pend=null;
+const STK=__STOCK__;
+const STKF='28/12 18:20';
+const stkHtml=id=>{const k=STK[id];if(!k)return '';const O={INGRESO:'ingreso de un comprobante',CONTEO_REAL:'conteo',ALTA_PRODUCTO:'alta del producto'};
+  const cu=k.f?(k.o==='CONTEO_REAL'&&Number(k.c)===0?`contado en 0 el ${k.f}`:`cargado el ${k.f} por ${O[k.o]||k.o} (+${Number(k.c).toLocaleString('es-AR')})`):'sin registro de cuándo se cargó';
+  return `<p class="stk"><b>Stock hoy: ${Number(k.s).toLocaleString('es-AR')}</b> · ${cu} <small>(leído ${STKF})</small></p>`};
 const accHtml=(id,nf)=>{const a=ac[id];return `<div class="acc"><label for="t${id}">${nf?'Dónde está (o qué hago)':'Qué hago (lo escribís vos)'}</label><textarea id="t${id}" data-t="${id}">${a?esc(a.texto):''}</textarea><button class="g" data-g="${id}">Guardar lo escrito</button>${nf?`<button class="g" data-ss="${id}">Sin stock en el proveedor</button>`:''}${a&&a.texto?`<span class="ya">Guardado ${esc(a.at||'')}</span>`:''}</div>`};
 function draw(){
   const open=[...document.querySelectorAll('details[open]')].map(x=>x.dataset.pv);
@@ -67,11 +73,11 @@ function draw(){
   const dPend=DATA.dudosos.filter(d=>!el[d.id]&&!tx(d.id)), dCarg=DATA.dudosos.filter(d=>el[d.id]&&el[d.id].op!==-1);
   $('res').innerHTML=`<span>No encontrados sin definir: ${nfPend.length}</span><span>Dudosos sin elegir: ${dPend.length}</span><span>Ya definidos: ${DATA.dudosos.filter(d=>el[d.id]&&el[d.id].op!==-1||(!el[d.id]&&tx(d.id))).length+nfTodos.length-nfPend.length}</span>`;
   const card=d=>{const e=el[d.id];
-      return `<div class="card${e?' ok':''}"><div class="top"><span class="nom">${esc(d.n)}</span><span class="cost">ID ${d.id} · costo hoy ${fmt(d.c)}</span></div>${d.nota?`<p class="nota">${esc(d.nota)}</p>`:''}
+      return `<div class="card${e?' ok':''}"><div class="top"><span class="nom">${esc(d.n)}</span><span class="cost">ID ${d.id} · costo hoy ${fmt(d.c)}</span></div>${d.nota?`<p class="nota">${esc(d.nota)}</p>`:''}${stkHtml(d.id)}
       <div class="ops">${d.op.map((o,i)=>`<button data-id="${d.id}" data-i="${i}" class="${e&&e.op===i?'sel':''}">${esc(o.w)} — ${fmt(o.p)}${o.t?`<small>${esc(o.t)}</small>`:''}</button>`).join('')}
       <button data-id="${d.id}" data-i="-1" class="${e&&e.op===-1?'sel':''}">No está en la web</button></div>
       ${e?`<div class="est">Guardado: ${e.op===-1?'no está en la web':esc(d.op[e.op].w)}${e.op!==-1?' · cargado en la Comparación de costos':''}</div>`:''}${accHtml(d.id)}</div>`};
-  const nfCard=(x,pv)=>`<div class="nw"><div class="top"><span class="nom">${esc(x.n)}</span><span class="cost">ID ${x.id}</span></div><p class="nota">Busqué «${esc(x.n)}» en ${WEB[pv]||'la web del proveedor'}${x.du?' · lo marcaste "No está en la web"':''}</p>${accHtml(x.id,1)}</div>`;
+  const nfCard=(x,pv)=>`<div class="nw"><div class="top"><span class="nom">${esc(x.n)}</span><span class="cost">ID ${x.id}</span></div><p class="nota">Busqué «${esc(x.n)}» en ${WEB[pv]||'la web del proveedor'}${x.du?' · lo marcaste "No está en la web"':''}</p>${stkHtml(x.id)}${accHtml(x.id,1)}</div>`;
   const isOpen=k=>(window.__open||[]).includes(String(k));
   const arriba=DATA.orden.map(pv=>{
     const nf=nfDe(pv).filter(x=>!tx(x.id)), ds=DATA.dudosos.filter(d=>d.pv===pv&&!el[d.id]&&!tx(d.id));
