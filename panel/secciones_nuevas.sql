@@ -1,0 +1,2 @@
+-- Migración aplicada 29/12 05:31 (panel_secciones_nuevas): tabla panel_seccion, panel_secciones(), panel_seccion_crear(nombre,padre) solo absoluta,
+-- y panel_editar_producto acepta también las claves de panel_seccion. Ver hilo del Panel nuevo para el SQL completo.
