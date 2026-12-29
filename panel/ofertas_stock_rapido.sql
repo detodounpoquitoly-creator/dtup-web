@@ -1,0 +1,1 @@
+-- 29/12 migración panel_ofertas_stock_rapido: panel_ofertas_datos, panel_oferta_crear, panel_oferta_cambiar, panel_oferta_borrar (solo absoluta)
