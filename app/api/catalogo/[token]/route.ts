@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { WA_NUMERO } from "@/lib/whatsapp";
 import { json, opciones } from "@/lib/catalogo-cors";
-import { SECCIONES_PANEL, seccionDe, nombreSeccion, keysTiendaActivas } from "@/lib/secciones-tienda";
+import { SECCIONES_PANEL, seccionDe, nombreSeccion, keysTiendaActivas, agregarSeccionesExtra } from "@/lib/secciones-tienda";
 
 export const OPTIONS = opciones;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,6 +37,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   // catalogo_web (vista vieja) no expone `seccion`: se lee de productos y se cae a la regla por nombre.
   const seccionesProd = await todo<{ id_producto: number; seccion: string | null }>((a, b) => sb.from("productos").select("id_producto,seccion").order("id_producto").range(a, b));
   const seccionGuardada = new Map(seccionesProd.map((x) => [x.id_producto, (x.seccion ?? "").trim()]));
+  // Secciones nuevas creadas en el panel (tabla panel_seccion).
+  const { data: sx } = await sb.from("panel_seccion").select("clave,nombre,padre").order("creado_at");
+  agregarSeccionesExtra((sx ?? []).map((x) => ({ k: String(x.clave), n: String(x.nombre), padre: (x.padre as string | null) ?? null })));
   // Secciones del panel de Ly (incluye Fraccionados y los grupos de Alimentos/Limpieza), no las viejas de la tienda.
   const seccionesCatalogo = [
     { key: "todas", nombre: "Todas", icono: "" },

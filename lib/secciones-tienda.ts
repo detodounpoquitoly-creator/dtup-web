@@ -20,6 +20,10 @@ export const SECCION_FRACCIONADOS = "fraccionados";
 // Limp. Sueltos: categoría QUÍMICOS.
 export const SECCION_LIMP_SUELTOS = "limp-sueltos";
 
+// Secciones nuevas que Ly crea en el panel (tabla panel_seccion). Se suman al menú al cargar la tienda.
+export type SeccionExtra = { k: string; n: string; padre: string | null };
+const EXTRA_KEYS = new Set<string>();
+
 // Claves de subsección de alimentos (únicas en el panel).
 const SUB_ALIMENTOS = {
   perros: "perros-alimentos",
@@ -46,6 +50,8 @@ export function keysTiendaActivas(keys: string[]): string[] {
   const out = new Set(keys);
   // Sección nueva: siempre visible aunque el Laboratorio tenga guardado un armado anterior.
   out.add(SECCION_LIMP_SUELTOS);
+  // Secciones creadas en el panel: siempre visibles.
+  EXTRA_KEYS.forEach((k) => out.add(k));
   const mapa: Record<string, string[]> = {
     alimentos: ["alimentos", SUB_ALIMENTOS.perros, SUB_ALIMENTOS.cachorros, SUB_ALIMENTOS.gatos, SUB_ALIMENTOS.gatitos, SUB_ALIMENTOS.otros],
     accesorios: ["accesorios", SUB_ACCESORIOS.perros, SUB_ACCESORIOS.gatos, SUB_ACCESORIOS.otros],
@@ -86,6 +92,30 @@ export const SECCIONES_PANEL: SeccionPanel[] = [
   { key: "saphirus", nombre: "Saphirus", icono: "💧" },
   { key: "walker", nombre: "Walker", icono: "🧴" },
 ];
+
+// Suma las secciones creadas en el panel (dentro de Alimentos/Accesorios o como principal). No repite.
+export function agregarSeccionesExtra(extras: SeccionExtra[] | null | undefined): void {
+  for (const x of extras ?? []) {
+    if (!x?.k || !x.n || EXTRA_KEYS.has(x.k) || nombreSeccion(x.k)) continue;
+    if (x.padre) {
+      const s = SECCIONES_PANEL.find((z) => z.key === x.padre);
+      if (!s) continue;
+      (s.subs ??= []).push({ key: x.k, nombre: x.n, icono: "🏷️" });
+    } else SECCIONES_PANEL.push({ key: x.k, nombre: x.n, icono: "🏷️" });
+    EXTRA_KEYS.add(x.k);
+  }
+}
+
+// Sección elegida a mano en el panel (productos.seccion). Solo vale si es una clave conocida; si no, manda el nombre.
+export function seccionGuardada(key: string | null | undefined): string[] | null {
+  const k = (key ?? "").trim();
+  if (!k || k === SECCION_FRACCIONADOS) return null;
+  for (const s of SECCIONES_PANEL) {
+    if (s.key === k) return [k];
+    if (s.subs?.some((x) => x.key === k)) return [s.key, k];
+  }
+  return null;
+}
 
 // Nombre visible de cualquier key del panel (incluye subcategorías).
 export function nombreSeccion(key: string): string | undefined {

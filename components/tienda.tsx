@@ -12,10 +12,10 @@ import BotonCompartirOferta from "@/components/crecimiento/BotonCompartirOferta"
 import PanelLateral, { type Conteos } from "@/components/tienda/panel-lateral";
 import Asistente, { type Respuesta } from "@/components/tienda/asistente";
 import { CARRITO_KEY, capturarRef, leerRef, registrarEvento } from "@/lib/crecimiento";
-import { SECCION_FRACCIONADOS, nombreSeccion, seccionesDe, subseccionFraccionadoDePadre } from "@/lib/secciones-tienda";
+import { SECCION_FRACCIONADOS, nombreSeccion, seccionesDe, subseccionFraccionadoDePadre, agregarSeccionesExtra, seccionGuardada, type SeccionExtra } from "@/lib/secciones-tienda";
 
 const tieneImagen = (p: { imagen_url?: string | null }) => !!p.imagen_url?.trim();
-export type Prod = { id_producto:number; nombre:string; marca:string|null; categoria:string; es_fraccion:boolean; tipo_fraccion:string|null; precio_publico:number|null; precio_oferta:number|null; disponible:boolean; imagen_url?:string|null; id_producto_padre?:number|null; cantidad_fraccion?:number|null };
+export type Prod = { id_producto:number; nombre:string; marca:string|null; categoria:string; es_fraccion:boolean; tipo_fraccion:string|null; precio_publico:number|null; precio_oferta:number|null; disponible:boolean; imagen_url?:string|null; id_producto_padre?:number|null; cantidad_fraccion?:number|null; seccion?:string|null };
 export type Medio = { id_medio:number; nombre:string };
 const money = (n:number) => n.toLocaleString("es-AR", { style:"currency", currency:"ARS", maximumFractionDigits:2 });
 const precioDe = (p:Prod) => Number(p.precio_oferta ?? p.precio_publico ?? 0);
@@ -40,7 +40,9 @@ function Foto({ url, alt }: { url?: string | null; alt: string }) {
   );
 }
 
-export default function Tienda({ productos, medios, logueado, carga }: { productos:Prod[]; medios:Medio[]; logueado:boolean; carga:ConfigCarga }) {
+export default function Tienda({ productos, medios, logueado, carga, secciones }: { productos:Prod[]; medios:Medio[]; logueado:boolean; carga:ConfigCarga; secciones?:SeccionExtra[] }) {
+  // Secciones nuevas creadas en el panel: antes de armar el menú y los conteos.
+  agregarSeccionesExtra(secciones);
   const [cat, setCat] = useState("Todas");
   const [seccion, setSeccion] = useState(""); // "" = todas las secciones (lib/secciones-tienda.ts)
   const [mascota, setMascota] = useState<Mascota | null>(null);
@@ -125,6 +127,9 @@ export default function Tienda({ productos, medios, logueado, carga }: { product
   // Secciones de un producto: para no-fraccionados usa seccionesDe(nombre propio);
   // para fraccionados, las subsecciones de Alimentos vienen del NOMBRE DEL PADRE (regla del guion + palabra clave).
   const seccionesDeProducto = (p: Prod): string[] => {
+    // La sección elegida en el panel manda (la propia o la del padre), igual que en el panel.
+    const fija = seccionGuardada(p.seccion) ?? (p.es_fraccion && p.id_producto_padre != null ? seccionGuardada(padresPorId.get(p.id_producto_padre)?.seccion) : null);
+    if (fija) return fija;
     if (!p.es_fraccion || p.id_producto_padre == null) return seccionesDe(p);
     const padre = padresPorId.get(p.id_producto_padre);
     const sub = padre ? subseccionFraccionadoDePadre(padre.nombre) : null;

@@ -38,12 +38,15 @@ function mezclar<T>(arr: T[]): T[] {
 
 export default async function Home() {
   const { sb, user, rol } = await usuarioActual();
-  const [p, m, c] = await Promise.all([
+  const [p, m, c, sx] = await Promise.all([
     traerTodo((a, b) => supabaseCatalogo().from("catalogo_web").select("*").order("categoria").order("nombre").order("id_producto").range(a, b)),
     // Los medios de pago se muestran también a invitados: se leen con el cliente admin (dato público id+nombre).
     supabaseAdmin().from("medios_pago").select("id_medio,nombre").eq("activo", true).order("id_medio"),
     sb.from("configuracion").select("clave,valor"),
+    // Secciones nuevas creadas en el panel (dato público).
+    supabaseAdmin().from("panel_seccion").select("clave,nombre,padre").order("creado_at"),
   ]);
+  const secciones = (sx.data ?? []).map((x) => ({ k: String(x.clave), n: String(x.nombre), padre: (x.padre as string | null) ?? null }));
   const conf = Object.fromEntries((c.data ?? []).map((r) => [r.clave, r.valor ?? ""]));
 
   // Ofertas en banner: hasta MAX_BANNERS, vigentes. Lectura del servidor (datos públicos de la tienda).
@@ -107,7 +110,7 @@ export default async function Home() {
           <div className="absolute inset-0 bg-white/85 dark:bg-neutral-950/85" />
         </div>
       )}
-      <Tienda productos={(p.data ?? []) as Prod[]} medios={(m.data ?? []) as Medio[]} logueado={!!user} carga={configCarga(conf)} />
+      <Tienda productos={(p.data ?? []) as Prod[]} medios={(m.data ?? []) as Medio[]} logueado={!!user} carga={configCarga(conf)} secciones={secciones} />
       <a href={waContacto()} target="_blank" rel="noopener noreferrer" aria-label="Escribinos por WhatsApp"
         className="fixed bottom-5 left-5 z-40 [body[data-asistente]_&]:hidden rounded-full bg-[#25D366] sm:left-auto sm:right-5 px-5 py-3 text-sm font-semibold text-white shadow-lg hover:brightness-95">
         WhatsApp
