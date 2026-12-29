@@ -158,13 +158,34 @@ export default function Tienda({ productos, medios, logueado, carga, secciones }
     const secs = seccionesDeProducto(p);
     return secs.includes(seccion);
   };
-  // Ly: toda la tienda en orden alfabético (A→Z), siempre.
-  const productosOrdenados = useMemo(
-    () => [...productos].sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base", numeric: true })),
-    [productos],
-  );
   // Vista principal ("Todos", sin búsqueda): se omiten los productos sin imagen. En búsquedas y otras secciones se ven todos.
   const vistaPrincipal = seccion === "" && termino === "";
+  // Ly: la tienda va en orden alfabético (A→Z). Ly 29/12 "Que roten": en la vista principal los productos van rotando.
+  const posicion = useMemo(() => new Map((orden ?? []).map((id, i) => [id, i])), [orden]);
+  const productosOrdenados = useMemo(() => {
+    const az = [...productos].sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base", numeric: true }));
+    if (!vistaPrincipal || !orden) return az;
+    return az.sort((a, b) => (posicion.get(a.id_producto) ?? 0) - (posicion.get(b.id_producto) ?? 0));
+  }, [productos, vistaPrincipal, orden, posicion]);
+  // Rotación: cada ROTAR_MS se sortea otro orden. Se frena mientras el cliente usa la página (toca, escribe, baja o tiene algo abierto).
+  const ROTAR_MS = 10000;
+  const ultimoToque = useRef(0);
+  useEffect(() => {
+    const marcar = () => { ultimoToque.current = Date.now(); };
+    const ev = ["pointerdown", "keydown", "wheel", "touchmove"] as const;
+    ev.forEach((e) => window.addEventListener(e, marcar, { passive: true }));
+    return () => ev.forEach((e) => window.removeEventListener(e, marcar));
+  }, []);
+  useEffect(() => {
+    if (!vistaPrincipal || abierto || asistente || menuMovil) return;
+    const t = window.setInterval(() => {
+      if (document.hidden || window.scrollY > 150 || Date.now() - ultimoToque.current < ROTAR_MS) return;
+      const ids = productos.map((p) => p.id_producto);
+      for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+      setOrden(ids);
+    }, ROTAR_MS);
+    return () => window.clearInterval(t);
+  }, [vistaPrincipal, abierto, asistente, menuMovil, productos]);
   const visibles = productosOrdenados.filter((p) =>
           (!vistaPrincipal || tieneImagen(p)) &&
           (cat === "Todas" || p.categoria === cat) &&
