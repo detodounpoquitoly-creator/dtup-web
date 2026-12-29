@@ -1,0 +1,1 @@
+-- 29/12 migración panel_seccion_icono_imagen: el ícono acepta emoji (≤8) o link a productos/panel/sec-<clave>-<ms>.png
