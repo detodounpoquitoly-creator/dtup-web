@@ -1,0 +1,2 @@
+-- 29/12: panel_costo_comparacion deja afuera los hijos (id_producto_padre no nulo) sin comprobante aprobado propio y devuelve 'hijos_fuera'.
+-- Volver atrás: quitar la condición "and (p.id_producto_padre is null or exists (...))" del CTE b y la clave hijos_fuera.
