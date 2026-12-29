@@ -12,7 +12,7 @@ import BotonCompartirOferta from "@/components/crecimiento/BotonCompartirOferta"
 import PanelLateral, { type Conteos } from "@/components/tienda/panel-lateral";
 import Asistente, { type Respuesta } from "@/components/tienda/asistente";
 import { CARRITO_KEY, capturarRef, leerRef, registrarEvento } from "@/lib/crecimiento";
-import { SECCION_FRACCIONADOS, nombreSeccion, seccionesDe, subseccionFraccionadoDePadre, agregarSeccionesExtra, seccionGuardada, type SeccionExtra } from "@/lib/secciones-tienda";
+import { SECCION_FRACCIONADOS, SECCION_SIN, haySinSeccion, nombreSeccion, seccionesDe, subseccionFraccionadoDePadre, agregarSeccionesExtra, seccionGuardada, type SeccionExtra } from "@/lib/secciones-tienda";
 
 const tieneImagen = (p: { imagen_url?: string | null }) => !!p.imagen_url?.trim();
 export type Prod = { id_producto:number; nombre:string; marca:string|null; categoria:string; es_fraccion:boolean; tipo_fraccion:string|null; precio_publico:number|null; precio_oferta:number|null; disponible:boolean; imagen_url?:string|null; id_producto_padre?:number|null; cantidad_fraccion?:number|null; seccion?:string|null };
@@ -130,6 +130,8 @@ export default function Tienda({ productos, medios, logueado, carga, secciones }
     // La sección elegida en el panel manda (la propia o la del padre), igual que en el panel.
     const fija = seccionGuardada(p.seccion) ?? (p.es_fraccion && p.id_producto_padre != null ? seccionGuardada(padresPorId.get(p.id_producto_padre)?.seccion) : null);
     if (fija) return fija;
+    // Con "Sin sección" (Ly 29/12) no hay reglas por nombre: lo que no está en una sección elegida va ahí.
+    if (haySinSeccion()) return [SECCION_SIN];
     if (!p.es_fraccion || p.id_producto_padre == null) return seccionesDe(p);
     const padre = padresPorId.get(p.id_producto_padre);
     const sub = padre ? subseccionFraccionadoDePadre(padre.nombre) : null;

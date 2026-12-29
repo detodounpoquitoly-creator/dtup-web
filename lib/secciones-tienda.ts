@@ -21,7 +21,11 @@ export const SECCION_FRACCIONADOS = "fraccionados";
 export const SECCION_LIMP_SUELTOS = "limp-sueltos";
 
 // Secciones nuevas que Ly crea en el panel (tabla panel_seccion). Se suman al menú al cargar la tienda.
-export type SeccionExtra = { k: string; n: string; padre: string | null };
+export type SeccionExtra = { k: string; n: string; padre: string | null; i?: string | null };
+// Ly 29/12: "Sin sección" junta los productos que no están en ninguna sección elegida (sin reglas por nombre).
+export const SECCION_SIN = "sin-seccion";
+let HAY_SIN = false;
+export const haySinSeccion = () => HAY_SIN;
 const EXTRA_KEYS = new Set<string>();
 
 // Claves de subsección de alimentos (únicas en el panel).
@@ -102,25 +106,27 @@ const ICONOS = new Map<string, string>(BASE_PANEL.flatMap((s) => [[s.key, s.icon
 // Si no las trae (lista vieja), se suman las nuevas a las de acá. Se arma de cero cada vez: no repite.
 export function agregarSeccionesExtra(extras: SeccionExtra[] | null | undefined): void {
   const lista = (extras ?? []).filter((x) => x?.k && x.n);
-  const conFijas = lista.some((x) => x.k === "alimentos" || x.k === "hogar");
+  const conFijas = lista.some((x) => x.k === "alimentos" || x.k === "hogar" || x.k === SECCION_SIN);
   const out: SeccionPanel[] = conFijas ? [] : JSON.parse(JSON.stringify(BASE_PANEL));
   const yaEsta = (k: string) => out.some((s) => s.key === k || (s.subs ?? []).some((x) => x.key === k));
-  for (const x of lista) if (!x.padre && !yaEsta(x.k)) out.push({ key: x.k, nombre: x.n, icono: ICONOS.get(x.k) ?? "🏷️" });
+  const ico = (x: SeccionExtra) => x.i || ICONOS.get(x.k) || (x.k === SECCION_SIN ? "📦" : "🏷️");
+  for (const x of lista) if (!x.padre && !yaEsta(x.k)) out.push({ key: x.k, nombre: x.n, icono: ico(x) });
   for (const x of lista) {
     if (!x.padre || yaEsta(x.k)) continue;
     const s = out.find((z) => z.key === x.padre);
-    if (s) (s.subs ??= []).push({ key: x.k, nombre: x.n, icono: ICONOS.get(x.k) ?? "🏷️" });
+    if (s) (s.subs ??= []).push({ key: x.k, nombre: x.n, icono: ico(x) });
   }
   if (!lista.length) return;
+  HAY_SIN = lista.some((x) => x.k === SECCION_SIN);
   SECCIONES_PANEL.splice(0, SECCIONES_PANEL.length, ...out);
   EXTRA_KEYS.clear();
-  for (const x of lista) if (!ICONOS.has(x.k)) EXTRA_KEYS.add(x.k);
+  for (const x of lista) if (HAY_SIN || !ICONOS.has(x.k)) EXTRA_KEYS.add(x.k);
 }
 
 // Sección elegida a mano en el panel (productos.seccion). Solo vale si es una clave conocida; si no, manda el nombre.
 export function seccionGuardada(key: string | null | undefined): string[] | null {
   const k = (key ?? "").trim();
-  if (!k || k === SECCION_FRACCIONADOS) return null;
+  if (!k || k === SECCION_FRACCIONADOS || k === SECCION_SIN) return null;
   for (const s of SECCIONES_PANEL) {
     if (s.key === k) return [k];
     if (s.subs?.some((x) => x.key === k)) return [s.key, k];

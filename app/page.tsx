@@ -44,9 +44,9 @@ export default async function Home() {
     supabaseAdmin().from("medios_pago").select("id_medio,nombre").eq("activo", true).order("id_medio"),
     sb.from("configuracion").select("clave,valor"),
     // Secciones nuevas creadas en el panel (dato público).
-    supabaseAdmin().from("panel_seccion").select("clave,nombre,padre").order("creado_at"),
+    supabaseAdmin().from("panel_seccion").select("clave,nombre,padre,icono,orden").order("orden", { nullsFirst: false }).order("creado_at"),
   ]);
-  const secciones = (sx.data ?? []).map((x) => ({ k: String(x.clave), n: String(x.nombre), padre: (x.padre as string | null) ?? null }));
+  const secciones = (sx.data ?? []).map((x) => ({ k: String(x.clave), n: String(x.nombre), padre: (x.padre as string | null) ?? null, i: (x.icono as string | null) ?? null }));
   const conf = Object.fromEntries((c.data ?? []).map((r) => [r.clave, r.valor ?? ""]));
 
   // Ofertas en banner: hasta MAX_BANNERS, vigentes. Lectura del servidor (datos públicos de la tienda).

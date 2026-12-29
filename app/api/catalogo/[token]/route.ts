@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { WA_NUMERO } from "@/lib/whatsapp";
 import { json, opciones } from "@/lib/catalogo-cors";
-import { SECCIONES_PANEL, seccionDe, nombreSeccion, keysTiendaActivas, agregarSeccionesExtra } from "@/lib/secciones-tienda";
+import { SECCIONES_PANEL, seccionDe, nombreSeccion, keysTiendaActivas, agregarSeccionesExtra, haySinSeccion, SECCION_SIN } from "@/lib/secciones-tienda";
 
 export const OPTIONS = opciones;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -38,8 +38,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   const seccionesProd = await todo<{ id_producto: number; seccion: string | null }>((a, b) => sb.from("productos").select("id_producto,seccion").order("id_producto").range(a, b));
   const seccionGuardada = new Map(seccionesProd.map((x) => [x.id_producto, (x.seccion ?? "").trim()]));
   // Secciones nuevas creadas en el panel (tabla panel_seccion).
-  const { data: sx } = await sb.from("panel_seccion").select("clave,nombre,padre").order("creado_at");
-  agregarSeccionesExtra((sx ?? []).map((x) => ({ k: String(x.clave), n: String(x.nombre), padre: (x.padre as string | null) ?? null })));
+  const { data: sx } = await sb.from("panel_seccion").select("clave,nombre,padre,icono,orden").order("orden", { nullsFirst: false }).order("creado_at");
+  agregarSeccionesExtra((sx ?? []).map((x) => ({ k: String(x.clave), n: String(x.nombre), padre: (x.padre as string | null) ?? null, i: (x.icono as string | null) ?? null })));
   // Secciones del panel de Ly (incluye Fraccionados y los grupos de Alimentos/Limpieza), no las viejas de la tienda.
   const seccionesCatalogo = [
     { key: "todas", nombre: "Todas", icono: "" },
@@ -72,7 +72,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
     if (!base || base <= 0) return [];
     const oferta = c.lista === "publico" && p.precio_oferta && Number(p.precio_oferta) < base ? Number(p.precio_oferta) : null;
     const guardada = seccionGuardada.get(p.id_producto);
-    const seccion = keySeccion(guardada || nombreSeccion(seccionDe(p) ?? "") || "");
+    const seccion = haySinSeccion() ? (keySeccion(guardada || "") || SECCION_SIN) : keySeccion(guardada || nombreSeccion(seccionDe(p) ?? "") || "");
     return [{ id: p.id_producto, nombre: p.nombre, marca: p.marca, categoria: p.categoria, seccion, img: p.imagen_url, fraccion: !!p.es_fraccion, tipo: p.tipo_fraccion, disponible: p.disponible !== false, precio: oferta ?? base, antes: oferta ? base : null }];
   });
   const { data: medios } = await sb.from("medios_pago").select("id_medio,nombre").eq("activo", true).order("id_medio");
