@@ -93,17 +93,28 @@ export const SECCIONES_PANEL: SeccionPanel[] = [
   { key: "walker", nombre: "Walker", icono: "🧴" },
 ];
 
-// Suma las secciones creadas en el panel (dentro de Alimentos/Accesorios o como principal). No repite.
+// Copia de las secciones escritas acá, para volver a armar el menú cada vez desde la base.
+const BASE_PANEL: SeccionPanel[] = JSON.parse(JSON.stringify(SECCIONES_PANEL));
+const ICONOS = new Map<string, string>(BASE_PANEL.flatMap((s) => [[s.key, s.icono] as [string, string], ...(s.subs ?? []).map((x) => [x.key, x.icono] as [string, string])]));
+
+// Ly 29/12: todas las secciones (las fijas y las que crea) están en la tabla panel_seccion y se editan en el panel.
+// Si la lista trae las fijas, el menú se arma solo con la lista (nombres, lugar y las borradas salen de ahí).
+// Si no las trae (lista vieja), se suman las nuevas a las de acá. Se arma de cero cada vez: no repite.
 export function agregarSeccionesExtra(extras: SeccionExtra[] | null | undefined): void {
-  for (const x of extras ?? []) {
-    if (!x?.k || !x.n || EXTRA_KEYS.has(x.k) || nombreSeccion(x.k)) continue;
-    if (x.padre) {
-      const s = SECCIONES_PANEL.find((z) => z.key === x.padre);
-      if (!s) continue;
-      (s.subs ??= []).push({ key: x.k, nombre: x.n, icono: "🏷️" });
-    } else SECCIONES_PANEL.push({ key: x.k, nombre: x.n, icono: "🏷️" });
-    EXTRA_KEYS.add(x.k);
+  const lista = (extras ?? []).filter((x) => x?.k && x.n);
+  const conFijas = lista.some((x) => x.k === "alimentos" || x.k === "hogar");
+  const out: SeccionPanel[] = conFijas ? [] : JSON.parse(JSON.stringify(BASE_PANEL));
+  const yaEsta = (k: string) => out.some((s) => s.key === k || (s.subs ?? []).some((x) => x.key === k));
+  for (const x of lista) if (!x.padre && !yaEsta(x.k)) out.push({ key: x.k, nombre: x.n, icono: ICONOS.get(x.k) ?? "🏷️" });
+  for (const x of lista) {
+    if (!x.padre || yaEsta(x.k)) continue;
+    const s = out.find((z) => z.key === x.padre);
+    if (s) (s.subs ??= []).push({ key: x.k, nombre: x.n, icono: ICONOS.get(x.k) ?? "🏷️" });
   }
+  if (!lista.length) return;
+  SECCIONES_PANEL.splice(0, SECCIONES_PANEL.length, ...out);
+  EXTRA_KEYS.clear();
+  for (const x of lista) if (!ICONOS.has(x.k)) EXTRA_KEYS.add(x.k);
 }
 
 // Sección elegida a mano en el panel (productos.seccion). Solo vale si es una clave conocida; si no, manda el nombre.
