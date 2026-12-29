@@ -7,11 +7,18 @@ import { useColumnas } from "@/lib/use-columnas";
 // Conteos por sección: "" = todos los productos; cada key de sección; SECCION_FRACCIONADOS.
 export type Conteos = Record<string, number>;
 
+// Ly 29/12: el ícono de una sección puede ser un emoji o una imagen subida desde el panel (logo o ícono de la biblioteca).
+function Icono({ v, chico = false }: { v: string; chico?: boolean }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (/^https:\/\//.test(v)) return <img src={v} alt="" aria-hidden className={`${chico ? "h-4 w-4" : "h-5 w-5"} shrink-0 rounded bg-white object-contain p-px`} />;
+  return <span aria-hidden className={`${chico ? "text-sm" : "text-base"} leading-none`}>{v}</span>;
+}
+
 function Item({ activo, onClick, icono, nombre, n, sub = false }: { activo: boolean; onClick: () => void; icono: string; nombre: string; n: number; sub?: boolean }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={activo}
       className={`flex items-center gap-2 rounded-lg py-1 pr-3 text-left transition-all duration-200 active:scale-95 ${sub ? "pl-8 text-[13px]" : "px-3 text-sm"} ${activo ? "bg-accent font-semibold text-accent-fg shadow-md shadow-accent/20" : "hover:bg-hover"}`}>
-      <span aria-hidden className={`${sub ? "text-sm" : "text-base"} leading-none`}>{icono}</span>
+      <Icono v={icono} chico={sub} />
       <span className="flex-1">{nombre}</span>
       <span className={`text-xs tabular-nums ${activo ? "opacity-90" : "text-muted"}`}>{n}</span>
     </button>
@@ -37,7 +44,7 @@ function SeccionConSubs({
       <button type="button" onClick={() => toggleSubs(s.key)} aria-expanded={abierto}
         className="flex items-center gap-2 rounded-lg py-1 pr-3 text-left transition-all duration-200 active:scale-95 px-3 text-sm hover:bg-hover">
         <span aria-hidden className="text-base leading-none">{abierto ? "▾" : "▸"}</span>
-        <span aria-hidden className="text-base leading-none">{s.icono}</span>
+        <Icono v={s.icono} />
         <span className="flex-1">{s.nombre}</span>
         <span className={`text-xs tabular-nums ${seccion === s.key ? "opacity-90" : "text-muted"}`}>{conteos[s.key] ?? 0}</span>
       </button>
