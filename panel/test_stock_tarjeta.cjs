@@ -1,0 +1,15 @@
+const fs=require('fs');const code=fs.readFileSync('cuerpo.js','utf8');const out=[];
+const capa={innerHTML:''};
+const f=new Function('out','capa',`const document={getElementById:k=>k==="capa"?capa:null};
+const SEC_OPC=[["","Automática (por el nombre)"],["perros-acc","Accesorios · Perros"],["gatos-acc","Accesorios · Gatos"]];
+const V={map:{5:{id:5,n:"01 Talle Ropita",pub:3900,rev:3400,s:2,sec:"perros-acc",c:"ARTÍCULOS",pv:3,img:"x.jpg"}},categorias:["ARTÍCULOS","ALIMENTOS"]};
+const esc=s=>String(s),pesos=n=>"$ "+n,puede=()=>true,secTexto=p=>"Sin sección",ultimo=p=>"Último cambio: 05/10/26",provObj=()=>({n:"Ropitas"});
+const vtoLinea=p=>'<div class="skvto"><button>Vencimiento</button></div>',dupLinea=p=>'<div class="skdupl"><button class="skdb">Desactivar por duplicado</button></div>',verLinea=p=>'<div class="skdupl"><button class="skdb">Ver</button></div>',compraLinea=p=>'<div class="skdupl"><button class="skdb">Para compras</button></div>';
+const sSel=(id,c,v)=>out.push("sSel "+id+" "+c+" "+JSON.stringify(v));
+`+code+`;for(const pase of [1,2]){const h=cuerpoS(V.map[5]);
+out.push(["Vencimiento","Reventa $ 3400","Ver","Stock","Último cambio","Accesorios · Perros","ARTÍCULOS","Desactivar por duplicado","Ropitas","Para compras","imgAbrir(5)","sMas(5,-1)"].map(k=>k+":"+h.includes(k)).join(" "));
+out.push("orden bot: "+(h.indexOf("Accesorios")<h.indexOf("ARTÍCULOS")&&h.indexOf("ARTÍCULOS")<h.indexOf("Desactivar")&&h.indexOf("Desactivar")<h.indexOf("Ropitas")&&h.indexOf("Ropitas")<h.indexOf("Para compras")));
+sSelAbrir(5,"seccion");out.push("opciones sel: "+/class="sel"[^>]*>Accesorios · Perros/.test(capa.innerHTML));sSelConf(2);out.push("cartel: "+/¿Cambiar la sección de <b>01 Talle Ropita<\\/b> a <b>Accesorios · Gatos/.test(capa.innerHTML));sSelOk();
+sSelAbrir(5,"categoria");sSelConf(1);sSelOk();sSelAbrir(5,"seccion");sSelConf(0);sSelOk();
+out.push("capa vacía:"+(capa.innerHTML===""));V.map[5].sec=null;out.push("auto: "+cuerpoS(V.map[5]).includes("Automática · Sin sección"));V.map[5].sec="perros-acc";}`);
+f(out,capa);console.log(out.join("\n"));
