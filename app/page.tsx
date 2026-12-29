@@ -78,7 +78,8 @@ export default async function Home() {
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <AvisosOfertas />
           <ThemeToggle />
-          {staff && <Link href="/panel" className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-fg sm:px-4">Panel</Link>}
+          {/* Ly 29/12: el personal entra al panel nuevo, no al viejo. */}
+          {staff && <a href="https://dtup-panel.detodounpoquito-ly.workers.dev/" className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-fg sm:px-4">Panel</a>}
           {user && !staff && <Link href="/pedidos" className="rounded-lg border border-line px-3 py-2 text-sm hover:bg-hover sm:px-4">Mis pedidos</Link>}
           <CarritoCabecera />
           {user ? <form action="/auth/salir" method="post"><button className="rounded-lg border border-line px-3 py-2 text-sm hover:bg-hover sm:px-4">Salir</button></form>
