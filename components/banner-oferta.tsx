@@ -25,12 +25,12 @@ export default function BannerOferta({ b }: { b: BannerOferta }) {
   const ahorro = antes && antes > b.precio_oferta ? antes - b.precio_oferta : 0;
   const pct = antes && ahorro ? Math.round((ahorro / antes) * 100) : 0;
   return (
-    <article className="group relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-[1.75rem] bg-accent text-white shadow-lg shadow-accent/25 ring-2 ring-white/80 transition duration-300 hover:-translate-y-1 hover:shadow-xl motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:ring-white/10">
+    <article className="group relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-[1.75rem] bg-neutral-900 text-white shadow-lg shadow-black/25 ring-2 ring-white/80 transition duration-300 hover:-translate-y-1 hover:shadow-xl motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:ring-white/10">
       {b.imagen_url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={b.imagen_url} alt="" loading="lazy" className="absolute inset-0 -z-20 size-full bg-white object-cover transition duration-500 group-hover:scale-105 motion-reduce:transition-none" />
       ) : (
-        <div aria-hidden className="absolute inset-0 -z-20 bg-linear-to-br from-accent to-rose-800" />
+        <div aria-hidden className="absolute inset-0 -z-20 bg-linear-to-br from-neutral-800 to-neutral-950" />
       )}
       {/* Degradé para que el texto se lea sobre cualquier foto */}
       <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-black/90 via-black/45 to-black/5" />
@@ -50,7 +50,7 @@ export default function BannerOferta({ b }: { b: BannerOferta }) {
         <div className="mt-2 flex flex-col items-start gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             {ahorro > 0 && <s className="block text-xs tabular-nums opacity-75">{money(antes!)}</s>}
-            <span className="inline-block rounded-full bg-white px-3 py-1 text-base font-black tabular-nums text-accent shadow-md sm:text-lg">{money(b.precio_oferta)}</span>
+            <span className="inline-block rounded-full bg-white px-3 py-1 text-base font-black tabular-nums text-neutral-900 shadow-md sm:text-lg">{money(b.precio_oferta)}</span>
           </div>
           <BotonCompartirOferta id_producto={b.id_producto} nombre={b.nombre} precio={money(b.precio_oferta)}
             className="!px-2 !py-1 text-xs border-white/40 bg-white/15 text-white backdrop-blur-sm hover:bg-white/25" />
