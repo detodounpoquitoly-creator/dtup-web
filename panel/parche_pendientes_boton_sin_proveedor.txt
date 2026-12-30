@@ -1,0 +1,3 @@
+30/12 21:45 dtup-panel 9a05725d61f01bff -> c7a8475bd4068ea7
+Boton Abrir de "Productos sin proveedor" en Pendientes: antes TPR="sin_prov";ir("todos"), ahora SPROV="_sin";SDUP=false;sq="";ir("stock") (abre Stock rapido con el filtro Sin proveedor).
+Volver atras: reemplazar el texto nuevo por el viejo.

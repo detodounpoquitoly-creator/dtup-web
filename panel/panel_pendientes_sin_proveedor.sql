@@ -1,0 +1,7 @@
+-- Ly 30/12 21:34: "Sin proveedor" igual que Stock rápido: tarjetas (sin contar fracciones hijas cuyo padre está activo), sin insumos, proveedor = el del esquema prueba o el de productos.
+    'sin_prov', (select count(*) from public.productos p where p.estado = 'ACTIVO' and coalesce(p.es_insumo,false) = false and p.id_proveedor is null
+        and not (coalesce(p.es_fraccion,false) and p.id_producto_padre is not null and exists (select 1 from public.productos pa where pa.id_producto = p.id_producto_padre and pa.estado = 'ACTIVO' and coalesce(pa.es_insumo,false) = false))
+        and not exists (select 1 from prueba.productos pp join prueba.proveedores pvp on pvp.id_proveedor = pp.id_proveedor where pp.id_producto_real = p.id_producto and pvp.id_proveedor_real is not null)),
+    'sin_costo_sin_prov', coalesce((select jsonb_agg(jsonb_build_object('id', p.id_producto, 'n', p.nombre) order by p.nombre) from public.productos p where p.estado = 'ACTIVO' and coalesce(p.es_insumo,false) = false and p.id_proveedor is null and coalesce(p.costo_base,0) = 0
+        and not (coalesce(p.es_fraccion,false) and p.id_producto_padre is not null and exists (select 1 from public.productos pa where pa.id_producto = p.id_producto_padre and pa.estado = 'ACTIVO' and coalesce(pa.es_insumo,false) = false))
+        and not exists (select 1 from prueba.productos pp join prueba.proveedores pvp on pvp.id_proveedor = pp.id_proveedor where pp.id_producto_real = p.id_producto and pvp.id_proveedor_real is not null)), '[]'::jsonb),
